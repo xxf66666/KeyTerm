@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		E1BC30422F05AAC900AF1796 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = E1BC40022F05B00000AF1796 /* GRDB */; };
+		E1BC30432F05AAC900AF1796 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = E1BC40032F05B00000AF1796 /* SwiftTerm */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		E1BC300E2F05A76F00AF1796 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +57,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E1BC30432F05AAC900AF1796 /* SwiftTerm in Frameworks */,
+				E1BC30422F05AAC900AF1796 /* GRDB in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +119,8 @@
 			);
 			name = KeyTerm;
 			packageProductDependencies = (
+				E1BC40022F05B00000AF1796 /* GRDB */,
+				E1BC40032F05B00000AF1796 /* SwiftTerm */,
 			);
 			productName = KeyTerm;
 			productReference = E1BC30002F05A76E00AF1796 /* KeyTerm.app */;
@@ -195,6 +204,10 @@
 			);
 			mainGroup = E1BC2FF72F05A76E00AF1796;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				E1BC40002F05B00000AF1796 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
+				E1BC40012F05B00000AF1796 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E1BC30012F05A76E00AF1796 /* Products */;
 			projectDirPath = "";
@@ -398,10 +411,9 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = N26XGD9697;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -430,10 +442,9 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = N26XGD9697;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -573,6 +584,38 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		E1BC40002F05B00000AF1796 /* XCRemoteSwiftPackageReference "GRDB.swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/groue/GRDB.swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.0.0;
+			};
+		};
+		E1BC40012F05B00000AF1796 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E1BC40022F05B00000AF1796 /* GRDB */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E1BC40002F05B00000AF1796 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
+			productName = GRDB;
+		};
+		E1BC40032F05B00000AF1796 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E1BC40012F05B00000AF1796 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = E1BC2FF82F05A76E00AF1796 /* Project object */;
 }

@@ -8,14 +8,744 @@
 import SwiftUI
 
 struct ContentView: View {
+    @State private var appState = AppState.shared
+    @State private var columnVisibility = NavigationSplitViewVisibility.all
+    @State private var showHostEditor = false
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            // Sidebar
+            SidebarView()
+                .navigationSplitViewColumnWidth(
+                    min: Constants.UI.sidebarMinWidth,
+                    ideal: Constants.UI.sidebarIdealWidth
+                )
+        } content: {
+            // Host List
+            HostListView(section: appState.selectedSidebarSection)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+        } detail: {
+            // Terminal
+            TerminalContainerView(onAddHost: { showHostEditor = true })
         }
-        .padding()
+        .navigationTitle("")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                toolbarItems
+            }
+        }
+        .sheet(isPresented: $showHostEditor) {
+            HostEditorView(host: nil) { savedHost in
+                if let host = savedHost {
+                    try? HostRepository.shared.save(host)
+                    _ = appState.createSession(for: host)
+                }
+            }
+        }
+        .sheet(isPresented: $appState.showPasswordInput) {
+            if let session = appState.currentSession {
+                PasswordInputSheet(session: session)
+            }
+        }
+        .alert("Host Key Verification", isPresented: $appState.showHostKeyConfirm) {
+            Button("Trust", role: .none) {
+                appState.currentSession?.sendHostKeyResponse(accept: true)
+            }
+            Button("Cancel", role: .cancel) {
+                appState.currentSession?.sendHostKeyResponse(accept: false)
+            }
+        } message: {
+            if case .waitingForHostKeyConfirm(let fingerprint) = appState.currentSession?.state {
+                Text("The authenticity of host '\(appState.currentSession?.host.hostname ?? "")' can't be established.\n\nFingerprint: \(fingerprint ?? "Unknown")\n\nAre you sure you want to continue connecting?")
+            } else {
+                Text("Do you trust this host?")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var toolbarItems: some View {
+        Button {
+            showHostEditor = true
+        } label: {
+            Image(systemName: "plus")
+        }
+        .help("Add Host (⌘N)")
+        .keyboardShortcut("n", modifiers: [.command])
+
+        Button {
+            appState.showCommandPalette = true
+        } label: {
+            Image(systemName: "command")
+        }
+        .help("Command Palette (⌘K)")
+        .keyboardShortcut("k", modifiers: [.command])
+    }
+
+
+}
+
+// MARK: - Password Input Sheet
+struct PasswordInputSheet: View {
+    let session: SSHSession
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+    @State private var rememberPassword = false
+
+    var body: some View {
+        ZStack {
+            // Subtle gradient background
+            LinearGradient(
+                colors: [Color(nsColor: .windowBackgroundColor), Color(nsColor: .windowBackgroundColor).opacity(0.95)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+            
+            VStack(spacing: 24) {
+                // Header with icon
+                VStack(spacing: 12) {
+                    Image(systemName: iconName)
+                        .font(.system(size: 48, weight: .light))
+                        .foregroundStyle(.cyan.opacity(0.8))
+                        .symbolEffect(.pulse)
+                    
+                    Text(title)
+                        .font(.system(size: 20, weight: .semibold))
+                    
+                    Text(subtitle)
+                        .font(.system(size: 13, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                }
+                
+                VStack(spacing: 16) {
+                    // Password field with custom styling
+                    SecureField("", text: $password, prompt: Text("Enter password").foregroundStyle(.tertiary))
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 14, design: .monospaced))
+                        .padding(12)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(Color(nsColor: .textBackgroundColor))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(Color.cyan.opacity(0.3), lineWidth: 1)
+                                )
+                        )
+                        .frame(width: 320)
+                        .onSubmit {
+                            submit()
+                        }
+                    
+                    // Remember toggle with refined styling
+                    Toggle(isOn: $rememberPassword) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "key.fill")
+                                .font(.caption)
+                                .foregroundStyle(.cyan.opacity(0.7))
+                            Text("Save to Keychain")
+                                .font(.system(size: 13))
+                        }
+                    }
+                    .toggleStyle(.checkbox)
+                    .frame(width: 320, alignment: .leading)
+                }
+                
+                // Action buttons
+                HStack(spacing: 12) {
+                    Button {
+                        session.disconnect()
+                        dismiss()
+                    } label: {
+                        Text("Cancel")
+                            .font(.system(size: 13, weight: .medium))
+                            .frame(minWidth: 80)
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color(nsColor: .controlBackgroundColor))
+                    )
+                    
+                    Button {
+                        submit()
+                    } label: {
+                        Text("Connect")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(minWidth: 80)
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(password.isEmpty)
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(password.isEmpty ? Color.gray.opacity(0.3) : Color.cyan)
+                    )
+                    .foregroundStyle(password.isEmpty ? Color.secondary : Color.white)
+                }
+                .padding(.top, 8)
+            }
+            .padding(32)
+        }
+        .frame(width: 450, height: 340)
+    }
+
+    private var iconName: String {
+        switch session.state {
+        case .waitingForPassphrase:
+            return "lock.shield"
+        default:
+            return "lock.circle"
+        }
+    }
+
+    private var title: String {
+        switch session.state {
+        case .waitingForPassphrase:
+            return "Private Key Passphrase"
+        default:
+            return "Authentication Required"
+        }
+    }
+
+    private var subtitle: String {
+        switch session.state {
+        case .waitingForPassphrase(let keyPath):
+            return keyPath ?? "Enter passphrase for private key"
+        default:
+            return session.host.connectionString
+        }
+    }
+
+    private func submit() {
+        session.rememberCredential = rememberPassword
+
+        switch session.state {
+        case .waitingForPassphrase(let keyPath):
+            session.sendPassphrase(password, forKeyPath: keyPath)
+        default:
+            session.sendPassword(password)
+        }
+        dismiss()
+    }
+}
+
+// MARK: - Sidebar View
+struct SidebarView: View {
+    @State private var appState = AppState.shared
+
+    var body: some View {
+        List(selection: $appState.selectedSidebarSection) {
+            Section {
+                SidebarItem(
+                    icon: "star.fill",
+                    title: "Favorites",
+                    iconColor: .yellow,
+                    isSelected: appState.selectedSidebarSection == .favorites
+                )
+                .tag(SidebarSection.favorites)
+
+                SidebarItem(
+                    icon: "clock.fill",
+                    title: "Recent",
+                    iconColor: .cyan,
+                    isSelected: appState.selectedSidebarSection == .recent
+                )
+                .tag(SidebarSection.recent)
+            } header: {
+                Text("Quick Access")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                    .tracking(0.5)
+            }
+
+            Section {
+                SidebarItem(
+                    icon: "server.rack",
+                    title: "All Hosts",
+                    iconColor: .green,
+                    isSelected: appState.selectedSidebarSection == .allHosts
+                )
+                .tag(SidebarSection.allHosts)
+            } header: {
+                Text("Library")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                    .tracking(0.5)
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle("KeyTerm")
+    }
+}
+
+// Helper view for sidebar items
+struct SidebarItem: View {
+    let icon: String
+    let title: String
+    let iconColor: Color
+    let isSelected: Bool
+    @State private var isHovering = false
+    
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(iconColor.opacity(isSelected ? 1.0 : 0.7))
+                .frame(width: 20)
+            
+            Text(title)
+                .font(.system(size: 13))
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Terminal Container View
+struct TerminalContainerView: View {
+    @State private var appState = AppState.shared
+    var onAddHost: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Tab Bar
+            if !appState.sessions.isEmpty {
+                SessionTabBar(onAddHost: onAddHost)
+            }
+
+            // Terminal or Empty State
+            if let session = appState.currentSession {
+                TerminalSessionView(session: session)
+            } else {
+                EmptyStateView(onAddHost: onAddHost)
+            }
+        }
+    }
+}
+
+// MARK: - Terminal Session View
+struct TerminalSessionView: View {
+    let session: SSHSession
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Terminal
+            SwiftTermView(session: session)
+
+            // Status bar
+            SessionStatusBar(session: session)
+        }
+    }
+}
+
+// MARK: - Session Status Bar
+struct SessionStatusBar: View {
+    let session: SSHSession
+
+    var body: some View {
+        HStack(spacing: 12) {
+            // Status indicator with glow effect
+            ZStack {
+                Circle()
+                    .fill(statusColor.opacity(0.2))
+                    .frame(width: 16, height: 16)
+                    .blur(radius: 4)
+                
+                Circle()
+                    .fill(statusColor)
+                    .frame(width: 8, height: 8)
+            }
+            .animation(.easeInOut(duration: 0.3), value: statusColor)
+
+            Text(statusText)
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(.secondary)
+            
+            Spacer()
+            
+            // Session info
+            if case .connected = session.state {
+                Text("SSH")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.cyan.opacity(0.7))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule()
+                            .fill(Color.cyan.opacity(0.1))
+                    )
+            }
+
+            // Reconnect button (if disconnected/failed)
+            if shouldShowReconnect {
+                Button {
+                    session.reconnect()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10))
+                        Text("Reconnect")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.cyan.opacity(0.15))
+                )
+                .foregroundStyle(.cyan)
+                .contentShape(Rectangle())
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(
+            Rectangle()
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.5))
+                .overlay(
+                    Rectangle()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.clear, statusColor.opacity(0.05)],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                )
+        )
+        .overlay(
+            Rectangle()
+                .frame(height: 0.5)
+                .foregroundStyle(Color.primary.opacity(0.1)),
+            alignment: .top
+        )
+    }
+
+    private var statusColor: Color {
+        switch session.state {
+        case .connected:
+            return Color(red: 0.2, green: 0.9, blue: 0.6) // Terminal green
+        case .connecting, .waitingForPassword, .waitingForPassphrase, .waitingForHostKeyConfirm:
+            return Color(red: 1.0, green: 0.8, blue: 0.0) // Amber
+        case .disconnected, .disconnecting:
+            return Color.secondary.opacity(0.5)
+        case .failed:
+            return Color(red: 1.0, green: 0.3, blue: 0.3) // Soft red
+        }
+    }
+
+    private var statusText: String {
+        switch session.state {
+        case .connected:
+            return "● \(session.host.hostname)"
+        case .connecting:
+            return "⟳ Establishing connection..."
+        case .waitingForPassword:
+            return "🔐 Authentication required"
+        case .waitingForPassphrase:
+            return "🔑 Passphrase required"
+        case .waitingForHostKeyConfirm:
+            return "⚠️  Host key verification"
+        case .disconnected:
+            return "○ Disconnected"
+        case .disconnecting:
+            return "○ Closing connection..."
+        case .failed(let error):
+            return "✗ \(error.localizedDescription)"
+        }
+    }
+
+    private var shouldShowReconnect: Bool {
+        switch session.state {
+        case .disconnected, .failed:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+// MARK: - Session Tab Bar
+struct SessionTabBar: View {
+    @State private var appState = AppState.shared
+    var onAddHost: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(Array(appState.sessions.enumerated()), id: \.element.host.id) { index, session in
+                        SessionTab(
+                            session: session,
+                            isSelected: appState.selectedSessionIndex == index,
+                            onSelect: {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    appState.selectedSessionIndex = index
+                                }
+                            },
+                            onClose: {
+                                appState.removeSession(at: index)
+                            }
+                        )
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+            }
+            
+            Divider()
+                .frame(height: 20)
+                .padding(.vertical, 8)
+            
+            // Add Tab Button
+            Button {
+                onAddHost()
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, 8)
+        }
+        .background(
+            Rectangle()
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.8))
+                .overlay(
+                    Rectangle()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.primary.opacity(0.02), Color.clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                )
+        )
+        .overlay(
+            Rectangle()
+                .frame(height: 0.5)
+                .foregroundStyle(Color.primary.opacity(0.1)),
+            alignment: .bottom
+        )
+    }
+}
+
+struct SessionTab: View {
+    let session: SSHSession
+    let isSelected: Bool
+    let onSelect: () -> Void
+    let onClose: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            // Status indicator with glow
+            ZStack {
+                Circle()
+                    .fill(statusColor.opacity(0.3))
+                    .frame(width: 12, height: 12)
+                    .blur(radius: 2)
+                
+                Circle()
+                    .fill(statusColor)
+                    .frame(width: 6, height: 6)
+            }
+
+            Text(session.title)
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(isSelected ? .primary : .secondary)
+                .lineLimit(1)
+
+            // Close button
+            if isHovering || isSelected {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 14, height: 14)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(tabBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(
+                            isSelected ? statusColor.opacity(0.3) : Color.clear,
+                            lineWidth: 1
+                        )
+                )
+        )
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.15)) {
+                isHovering = hovering
+            }
+        }
+        .onTapGesture(perform: onSelect)
+        .animation(.easeInOut(duration: 0.15), value: isSelected)
+    }
+
+    private var statusColor: Color {
+        switch session.state {
+        case .connected:
+            return Color(red: 0.2, green: 0.9, blue: 0.6)
+        case .connecting, .waitingForPassword, .waitingForPassphrase, .waitingForHostKeyConfirm:
+            return Color(red: 1.0, green: 0.8, blue: 0.0)
+        case .disconnected, .disconnecting:
+            return Color.secondary.opacity(0.5)
+        case .failed:
+            return Color(red: 1.0, green: 0.3, blue: 0.3)
+        }
+    }
+    
+    private var tabBackground: Color {
+        if isSelected {
+            return Color(nsColor: .controlBackgroundColor).opacity(0.8)
+        } else if isHovering {
+            return Color(nsColor: .controlBackgroundColor).opacity(0.4)
+        } else {
+            return Color.clear
+        }
+    }
+}
+
+// MARK: - Empty State
+struct EmptyStateView: View {
+    @State private var appState = AppState.shared
+    var onAddHost: () -> Void
+    @State private var animateIcon = false
+
+    var body: some View {
+        ZStack {
+            // Subtle grid pattern background
+            GeometryReader { geometry in
+                Path { path in
+                    let spacing: CGFloat = 40
+                    // Vertical lines
+                    for x in stride(from: 0, through: geometry.size.width, by: spacing) {
+                        path.move(to: CGPoint(x: x, y: 0))
+                        path.addLine(to: CGPoint(x: x, y: geometry.size.height))
+                    }
+                    // Horizontal lines
+                    for y in stride(from: 0, through: geometry.size.height, by: spacing) {
+                        path.move(to: CGPoint(x: 0, y: y))
+                        path.addLine(to: CGPoint(x: geometry.size.width, y: y))
+                    }
+                }
+                .stroke(Color.primary.opacity(0.03), lineWidth: 0.5)
+            }
+            
+            VStack(spacing: 24) {
+                // Terminal icon with animated border
+                ZStack {
+                    Circle()
+                        .stroke(
+                            LinearGradient(
+                                colors: [Color.cyan.opacity(0.5), Color.cyan.opacity(0.1)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 2
+                        )
+                        .frame(width: 120, height: 120)
+                        .rotationEffect(.degrees(animateIcon ? 360 : 0))
+                        .animation(.linear(duration: 20).repeatForever(autoreverses: false), value: animateIcon)
+                    
+                    Image(systemName: "terminal.fill")
+                        .font(.system(size: 56, weight: .light))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [Color.cyan.opacity(0.8), Color.cyan.opacity(0.5)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .symbolEffect(.breathe)
+                }
+                .padding(.bottom, 8)
+
+                VStack(spacing: 8) {
+                    Text("No Active Sessions")
+                        .font(.system(size: 24, weight: .semibold))
+                    
+                    Text("Connect to a server to get started")
+                        .font(.system(size: 14, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+
+                // Action buttons
+                VStack(spacing: 12) {
+                    Button {
+                        onAddHost()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 14))
+                            Text("Add New Host")
+                                .font(.system(size: 14, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color.cyan, Color.cyan.opacity(0.8)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .shadow(color: Color.cyan.opacity(0.3), radius: 8, y: 4)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    
+                    // Keyboard shortcut hint
+                    HStack(spacing: 4) {
+                        Text("⌘N")
+                            .font(.system(size: 11, design: .monospaced))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(Color(nsColor: .controlBackgroundColor))
+                            )
+                        Text("to add a new host")
+                            .font(.system(size: 11))
+                    }
+                    .foregroundStyle(.tertiary)
+                }
+                .padding(.top, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.3))
+        .onAppear {
+            animateIcon = true
+        }
     }
 }
 
