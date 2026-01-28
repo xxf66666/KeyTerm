@@ -269,20 +269,40 @@ struct HostRowView: View {
     let host: Host
     @State private var isHovering = false
 
+    private var isAssetIcon: Bool {
+        host.iconName?.hasPrefix("asset:") == true
+    }
+
     var body: some View {
         HStack(spacing: 12) {
-            // Host icon
-            ZStack {
-                Circle()
-                    .fill(statusColor.opacity(0.15))
-                    .frame(width: 32, height: 32)
-                    .overlay(
-                        Circle()
-                            .stroke(statusColor.opacity(0.3), lineWidth: 1)
-                    )
+            // Host icon with status badge
+            ZStack(alignment: .bottomTrailing) {
+                if isAssetIcon {
+                    // Asset logo: show directly, no background tint
+                    HostIconView(iconName: host.iconName, size: 28)
+                        .frame(width: 34, height: 34)
+                } else {
+                    // SF Symbol: neutral rounded rect background
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color(nsColor: .controlBackgroundColor))
+                            .frame(width: 34, height: 34)
 
-                HostIconView(iconName: host.iconName, size: 18)
-                    .foregroundStyle(statusColor)
+                        HostIconView(iconName: host.iconName, size: 20)
+                            .foregroundStyle(.primary.opacity(0.7))
+                    }
+                }
+
+                // Status dot badge
+                ZStack {
+                    Circle()
+                        .fill(Color(nsColor: .windowBackgroundColor))
+                        .frame(width: 10, height: 10)
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 7, height: 7)
+                }
+                .offset(x: 2, y: 2)
             }
 
             VStack(alignment: .leading, spacing: 4) {
