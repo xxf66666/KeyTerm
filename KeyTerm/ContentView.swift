@@ -496,8 +496,7 @@ struct ConnectionProgressPanel: View {
                             .scaleEffect(glowPulse ? 1.05 : 1.0)
 
                         // Icon
-                        Image(systemName: session.host.iconName ?? "server.rack")
-                            .font(.system(size: 28, weight: .light))
+                        HostIconView(iconName: session.host.iconName, size: 32)
                             .foregroundStyle(Color.cyan.opacity(0.9))
                     }
 

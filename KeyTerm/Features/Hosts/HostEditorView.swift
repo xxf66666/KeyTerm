@@ -70,8 +70,7 @@ struct HostEditorView: View {
                                         )
                                         .frame(width: 40, height: 40)
 
-                                    Image(systemName: selectedIcon ?? "server.rack")
-                                        .font(.system(size: 18))
+                                    HostIconView(iconName: selectedIcon, size: 22)
                                         .foregroundStyle(selectedIcon != nil ? .cyan : .secondary)
                                 }
                                 Text(selectedIcon != nil ? "Change" : "Select")

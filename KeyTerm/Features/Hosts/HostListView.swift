@@ -281,8 +281,7 @@ struct HostRowView: View {
                             .stroke(statusColor.opacity(0.3), lineWidth: 1)
                     )
 
-                Image(systemName: host.iconName ?? "server.rack")
-                    .font(.system(size: 14, weight: .medium))
+                HostIconView(iconName: host.iconName, size: 18)
                     .foregroundStyle(statusColor)
             }
 

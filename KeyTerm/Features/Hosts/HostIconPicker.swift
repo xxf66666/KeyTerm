@@ -7,59 +7,79 @@
 
 import SwiftUI
 
-/// Preset icons for host identification
-enum HostIcon: CaseIterable {
-    // OS types
-    case linux, ubuntu, debian, centos, macos, windows
+/// An icon entry that can be either an asset image or an SF Symbol
+struct HostIconEntry: Identifiable {
+    let id: String        // stored in Host.iconName
+    let label: String
+    let isAsset: Bool     // true = asset image, false = SF Symbol
 
-    // Server roles
-    case web, database, cloud, container
+    /// Asset image icons (Linux distro logos from server-logos)
+    static let distroIcons: [HostIconEntry] = [
+        .init(id: "asset:server-ubuntu",    label: "Ubuntu",    isAsset: true),
+        .init(id: "asset:server-debian",    label: "Debian",    isAsset: true),
+        .init(id: "asset:server-centos",    label: "CentOS",    isAsset: true),
+        .init(id: "asset:server-fedora",    label: "Fedora",    isAsset: true),
+        .init(id: "asset:server-redhat",    label: "Red Hat",   isAsset: true),
+        .init(id: "asset:server-alpine",    label: "Alpine",    isAsset: true),
+        .init(id: "asset:server-opensuse",  label: "openSUSE",  isAsset: true),
+    ]
 
-    // General
-    case server, router, storage, monitor, code
+    /// SF Symbol icons (roles & general)
+    static let symbolIcons: [HostIconEntry] = [
+        .init(id: "sf:server.rack",        label: "Server",    isAsset: false),
+        .init(id: "sf:desktopcomputer",    label: "Linux",     isAsset: false),
+        .init(id: "sf:macbook",            label: "macOS",     isAsset: false),
+        .init(id: "sf:pc",                 label: "Windows",   isAsset: false),
+        .init(id: "sf:globe",              label: "Web",       isAsset: false),
+        .init(id: "sf:cylinder",           label: "Database",  isAsset: false),
+        .init(id: "sf:cloud",              label: "Cloud",     isAsset: false),
+        .init(id: "sf:shippingbox",        label: "Container", isAsset: false),
+        .init(id: "sf:network",            label: "Router",    isAsset: false),
+        .init(id: "sf:externaldrive",      label: "Storage",   isAsset: false),
+        .init(id: "sf:waveform.path.ecg",  label: "Monitor",   isAsset: false),
+        .init(id: "sf:chevron.left.forwardslash.chevron.right", label: "Dev", isAsset: false),
+    ]
 
-    var sfSymbol: String {
-        switch self {
-        case .linux: return "desktopcomputer"
-        case .ubuntu: return "desktopcomputer"
-        case .debian: return "desktopcomputer"
-        case .centos: return "desktopcomputer"
-        case .macos: return "macbook"
-        case .windows: return "pc"
-        case .web: return "globe"
-        case .database: return "cylinder"
-        case .cloud: return "cloud"
-        case .container: return "shippingbox"
-        case .server: return "server.rack"
-        case .router: return "network"
-        case .storage: return "externaldrive"
-        case .monitor: return "waveform.path.ecg"
-        case .code: return "chevron.left.forwardslash.chevron.right"
+    /// Extract the actual resource name from the id
+    var resourceName: String {
+        if isAsset {
+            return String(id.dropFirst("asset:".count))
+        } else {
+            return String(id.dropFirst("sf:".count))
         }
     }
+}
 
-    var label: String {
-        switch self {
-        case .linux: return "Linux"
-        case .ubuntu: return "Ubuntu"
-        case .debian: return "Debian"
-        case .centos: return "CentOS"
-        case .macos: return "macOS"
-        case .windows: return "Windows"
-        case .web: return "Web"
-        case .database: return "Database"
-        case .cloud: return "Cloud"
-        case .container: return "Container"
-        case .server: return "Server"
-        case .router: return "Router"
-        case .storage: return "Storage"
-        case .monitor: return "Monitor"
-        case .code: return "Dev"
+/// Resolve a Host.iconName to a SwiftUI view
+struct HostIconView: View {
+    let iconName: String?
+    var size: CGFloat = 18
+
+    var body: some View {
+        if let name = iconName {
+            if name.hasPrefix("asset:") {
+                let assetName = String(name.dropFirst("asset:".count))
+                Image(assetName)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: size, height: size)
+            } else if name.hasPrefix("sf:") {
+                let sfName = String(name.dropFirst("sf:".count))
+                Image(systemName: sfName)
+                    .font(.system(size: size * 0.75, weight: .medium))
+                    .frame(width: size, height: size)
+            } else {
+                // Legacy: plain SF Symbol name (from before this refactor)
+                Image(systemName: name)
+                    .font(.system(size: size * 0.75, weight: .medium))
+                    .frame(width: size, height: size)
+            }
+        } else {
+            Image(systemName: "server.rack")
+                .font(.system(size: size * 0.75, weight: .medium))
+                .frame(width: size, height: size)
         }
-    }
-
-    static var allSymbols: [String] {
-        allCases.map(\.sfSymbol)
     }
 }
 
@@ -68,10 +88,10 @@ struct HostIconPicker: View {
     @Binding var selectedIcon: String?
     @Environment(\.dismiss) private var dismiss
 
-    private let columns = [GridItem](repeating: GridItem(.flexible(), spacing: 12), count: 5)
+    private let columns = [GridItem](repeating: GridItem(.flexible(), spacing: 10), count: 6)
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 16) {
             // Header
             HStack {
                 Text("Choose Icon")
@@ -87,39 +107,77 @@ struct HostIconPicker: View {
                 }
             }
 
-            LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(HostIcon.allCases, id: \.sfSymbol) { icon in
-                    let isSelected = selectedIcon == icon.sfSymbol
-                    Button {
-                        selectedIcon = icon.sfSymbol
-                        dismiss()
-                    } label: {
-                        VStack(spacing: 6) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 10)
-                                    .fill(isSelected ? Color.cyan.opacity(0.2) : Color(nsColor: .controlBackgroundColor))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .stroke(isSelected ? Color.cyan : Color.clear, lineWidth: 1.5)
-                                    )
-                                    .frame(width: 48, height: 48)
+            // Distro logos section
+            VStack(alignment: .leading, spacing: 10) {
+                Text("LINUX DISTROS")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .tracking(0.5)
 
-                                Image(systemName: icon.sfSymbol)
-                                    .font(.system(size: 20))
-                                    .foregroundStyle(isSelected ? .cyan : .primary)
-                            }
-
-                            Text(icon.label)
-                                .font(.system(size: 10))
-                                .foregroundStyle(isSelected ? .cyan : .secondary)
-                                .lineLimit(1)
-                        }
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(HostIconEntry.distroIcons) { icon in
+                        iconButton(for: icon)
                     }
-                    .buttonStyle(.plain)
+                }
+            }
+
+            Divider()
+                .padding(.vertical, 2)
+
+            // SF Symbol section
+            VStack(alignment: .leading, spacing: 10) {
+                Text("GENERAL")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .tracking(0.5)
+
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(HostIconEntry.symbolIcons) { icon in
+                        iconButton(for: icon)
+                    }
                 }
             }
         }
         .padding(20)
-        .frame(width: 340)
+        .frame(width: 400)
+    }
+
+    @ViewBuilder
+    private func iconButton(for icon: HostIconEntry) -> some View {
+        let isSelected = selectedIcon == icon.id
+        Button {
+            selectedIcon = icon.id
+            dismiss()
+        } label: {
+            VStack(spacing: 5) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(isSelected ? Color.cyan.opacity(0.2) : Color(nsColor: .controlBackgroundColor))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(isSelected ? Color.cyan : Color.clear, lineWidth: 1.5)
+                        )
+                        .frame(width: 46, height: 46)
+
+                    if icon.isAsset {
+                        Image(icon.resourceName)
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 26, height: 26)
+                    } else {
+                        Image(systemName: icon.resourceName)
+                            .font(.system(size: 18))
+                            .foregroundStyle(isSelected ? .cyan : .primary)
+                    }
+                }
+
+                Text(icon.label)
+                    .font(.system(size: 9))
+                    .foregroundStyle(isSelected ? .cyan : .secondary)
+                    .lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
