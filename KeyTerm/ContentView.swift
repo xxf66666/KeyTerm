@@ -442,6 +442,7 @@ struct TerminalSessionView: View {
 struct ConnectionProgressPanel: View {
     let session: SSHSession
     @State private var glowPulse = false
+    @State private var ringRotation: Double = 0
     @State private var dotCount = 0
     private let timer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
@@ -450,9 +451,9 @@ struct ConnectionProgressPanel: View {
             // Dark terminal-matching background
             Color(red: 0.06, green: 0.06, blue: 0.08)
 
-            // Subtle radial glow
+            // Subtle radial glow that breathes
             RadialGradient(
-                colors: [Color.cyan.opacity(glowPulse ? 0.06 : 0.02), Color.clear],
+                colors: [Color.cyan.opacity(glowPulse ? 0.07 : 0.02), Color.clear],
                 center: .center,
                 startRadius: 20,
                 endRadius: 300
@@ -463,20 +464,44 @@ struct ConnectionProgressPanel: View {
                 Spacer()
 
                 // Host identity block
-                VStack(spacing: 16) {
-                    // Icon
+                VStack(spacing: 20) {
+                    // Animated icon with spinning arc ring
                     ZStack {
+                        // Outer rotating arc
                         Circle()
-                            .fill(Color.cyan.opacity(0.08))
+                            .trim(from: 0, to: 0.3)
+                            .stroke(
+                                Color.cyan.opacity(0.4),
+                                style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
+                            )
+                            .frame(width: 88, height: 88)
+                            .rotationEffect(.degrees(ringRotation))
+
+                        // Second arc, opposite direction
+                        Circle()
+                            .trim(from: 0, to: 0.2)
+                            .stroke(
+                                Color.cyan.opacity(0.2),
+                                style: StrokeStyle(lineWidth: 1, lineCap: .round)
+                            )
+                            .frame(width: 96, height: 96)
+                            .rotationEffect(.degrees(-ringRotation * 0.7))
+
+                        // Static background circle
+                        Circle()
+                            .fill(Color.cyan.opacity(0.06))
                             .frame(width: 72, height: 72)
 
+                        // Pulsing inner ring
                         Circle()
-                            .stroke(Color.cyan.opacity(0.25), lineWidth: 1)
+                            .stroke(Color.cyan.opacity(glowPulse ? 0.3 : 0.1), lineWidth: 1)
                             .frame(width: 72, height: 72)
+                            .scaleEffect(glowPulse ? 1.05 : 1.0)
 
+                        // Icon
                         Image(systemName: session.host.iconName ?? "server.rack")
                             .font(.system(size: 28, weight: .light))
-                            .foregroundStyle(Color.cyan.opacity(0.8))
+                            .foregroundStyle(Color.cyan.opacity(0.9))
                     }
 
                     // Host info
@@ -490,34 +515,48 @@ struct ConnectionProgressPanel: View {
                             .foregroundStyle(Color.white.opacity(0.4))
                     }
                 }
-                .padding(.bottom, 36)
+                .padding(.bottom, 40)
 
-                // Step list
+                // Step list with entry animations
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(session.connectionLog.entries.enumerated()), id: \.element.id) { index, entry in
-                        ConnectionStepRow(
-                            entry: entry,
-                            isLast: index == session.connectionLog.entries.count - 1,
-                            dotCount: dotCount
-                        )
+                        ConnectionStepRow(entry: entry, isLast: index == session.connectionLog.entries.count - 1)
+                            .transition(.asymmetric(
+                                insertion: .move(edge: .top).combined(with: .opacity),
+                                removal: .opacity
+                            ))
                     }
                 }
                 .frame(width: 340)
+                .animation(.easeOut(duration: 0.3), value: session.connectionLog.entries.count)
 
                 Spacer()
 
-                // Bottom hint
+                // Bottom hint with animated dots
                 if session.connectionLog.isActive {
-                    Text("Establishing secure connection" + String(repeating: ".", count: dotCount))
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(Color.white.opacity(0.2))
-                        .frame(height: 16, alignment: .leading)
-                        .padding(.bottom, 24)
+                    HStack(spacing: 6) {
+                        Text("Establishing secure connection")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(Color.white.opacity(0.2))
+
+                        HStack(spacing: 3) {
+                            ForEach(0..<3, id: \.self) { i in
+                                Circle()
+                                    .fill(Color.cyan.opacity(i < dotCount ? 0.5 : 0.1))
+                                    .frame(width: 4, height: 4)
+                                    .animation(.easeInOut(duration: 0.3), value: dotCount)
+                            }
+                        }
+                    }
+                    .padding(.bottom, 24)
                 }
             }
         }
         .onAppear {
             glowPulse = true
+            withAnimation(.linear(duration: 3).repeatForever(autoreverses: false)) {
+                ringRotation = 360
+            }
         }
         .onReceive(timer) { _ in
             if session.connectionLog.isActive {
@@ -531,7 +570,8 @@ struct ConnectionProgressPanel: View {
 struct ConnectionStepRow: View {
     let entry: ConnectionLog.Entry
     let isLast: Bool
-    let dotCount: Int
+
+    @State private var dotPulse = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -541,13 +581,16 @@ struct ConnectionStepRow: View {
                 ZStack {
                     switch entry.status {
                     case .inProgress:
+                        // Pulsing outer ring
                         Circle()
-                            .fill(Color.cyan.opacity(0.2))
+                            .fill(Color.cyan.opacity(dotPulse ? 0.3 : 0.1))
                             .frame(width: 18, height: 18)
+                            .animation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true), value: dotPulse)
 
                         Circle()
                             .fill(Color.cyan)
                             .frame(width: 8, height: 8)
+                            .shadow(color: Color.cyan.opacity(0.6), radius: 4)
 
                     case .completed:
                         if entry.phase == .failed {
@@ -598,6 +641,11 @@ struct ConnectionStepRow: View {
             .padding(.top, -1)
 
             Spacer()
+        }
+        .onAppear {
+            if entry.status == .inProgress {
+                dotPulse = true
+            }
         }
     }
 
