@@ -29,10 +29,60 @@ final class AppState {
     /// Show host key confirm alert
     var showHostKeyConfirm = false
 
+    /// Show host key changed alert
+    var showHostKeyChangedAlert = false
+
+    /// Host that triggered the host key changed error
+    var hostKeyChangedHost: Host?
+
+    /// Show unprotected private key alert
+    var showUnprotectedKeyAlert = false
+
+    /// The private key path that has permission issues
+    var unprotectedKeyPath: String?
+
+    /// Show connection validation alert
+    var showConnectionValidationAlert = false
+
+    /// Connection validation message
+    var connectionValidationMessage: String?
+
     /// Currently selected sidebar section
     var selectedSidebarSection: SidebarSection = .allHosts
 
-    private init() {}
+    // MARK: - Terminal Appearance
+
+    /// Selected terminal theme ID (persisted to UserDefaults)
+    var selectedThemeId: String {
+        didSet {
+            UserDefaults.standard.set(selectedThemeId, forKey: "selectedThemeId")
+        }
+    }
+
+    /// Terminal font size (persisted to UserDefaults)
+    var terminalFontSize: CGFloat {
+        didSet {
+            UserDefaults.standard.set(Double(terminalFontSize), forKey: "terminalFontSize")
+        }
+    }
+
+    /// Resolved theme for the current selection
+    var selectedTheme: TerminalTheme {
+        TerminalTheme.theme(for: selectedThemeId)
+    }
+
+    /// Resolved monospaced font at the current size
+    var terminalFont: NSFont {
+        .monospacedSystemFont(ofSize: terminalFontSize, weight: .regular)
+    }
+
+    private init() {
+        let storedThemeId = UserDefaults.standard.string(forKey: "selectedThemeId")
+        self.selectedThemeId = storedThemeId ?? TerminalTheme.defaultThemeId
+
+        let storedFontSize = UserDefaults.standard.double(forKey: "terminalFontSize")
+        self.terminalFontSize = storedFontSize > 0 ? CGFloat(storedFontSize) : Constants.Terminal.defaultFontSize
+    }
 
     // MARK: - Session Management
 
@@ -50,6 +100,18 @@ final class AppState {
         sessions.append(session)
         selectedSessionIndex = sessions.count - 1
         return session
+    }
+
+    /// Validate and connect to a host
+    @discardableResult
+    func createSessionIfValid(for host: Host) -> SSHSession? {
+        if let message = validateConnection(for: host) {
+            connectionValidationMessage = message
+            showConnectionValidationAlert = true
+            return nil
+        }
+
+        return createSession(for: host)
     }
 
     /// Remove a session
@@ -99,13 +161,156 @@ final class AppState {
             showPasswordInput = false
             showHostKeyConfirm = false
 
-        case .failed:
+        case .failed(let error):
             showPasswordInput = false
             showHostKeyConfirm = false
+            // Handle host key changed error specially
+            if case .hostKeyChanged = error {
+                print("[KeyTerm] Host key changed detected for: \(session.host.hostname)")
+                hostKeyChangedHost = session.host
+                showHostKeyChangedAlert = true
+            }
+            // Handle unprotected private key error
+            if case .unprotectedPrivateKey(let keyPath) = error {
+                print("[KeyTerm] Unprotected private key detected: \(keyPath ?? "unknown")")
+                unprotectedKeyPath = keyPath
+                showUnprotectedKeyAlert = true
+            }
 
         default:
             break
         }
+    }
+
+    // MARK: - Connection Validation
+
+    func validateConnection(for host: Host) -> String? {
+        let trimmedHost = host.hostname.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedHost.isEmpty {
+            return "Hostname is required."
+        }
+
+        if host.port < 1 || host.port > 65535 {
+            return "Port must be between 1 and 65535."
+        }
+
+        if let identityId = host.identityId {
+            guard let identity = try? IdentityRepository.shared.get(id: identityId) else {
+                return "Selected identity no longer exists. Please reselect it."
+            }
+
+            if identity.type == .keyfile {
+                guard identity.keyPathBookmark != nil else {
+                    return "Key file is missing. Please reselect the private key."
+                }
+
+                guard let keyURL = try? IdentityRepository.shared.resolvePath(for: identity) else {
+                    return "Key file cannot be resolved. Please reselect the private key."
+                }
+
+                if !FileManager.default.fileExists(atPath: keyURL.path) {
+                    return "Key file not found at: \(keyURL.path)"
+                }
+
+                if !IdentityRepository.shared.validateKeyfile(for: identity) {
+                    return "Key file is not accessible. Please reselect the private key."
+                }
+            }
+        }
+
+        return nil
+    }
+
+    func dismissConnectionValidationAlert() {
+        connectionValidationMessage = nil
+        showConnectionValidationAlert = false
+    }
+
+    // MARK: - Host Key Changed Handling
+
+    /// Remove the old host key from known_hosts and reconnect
+    func fixHostKeyAndReconnect() {
+        guard let host = hostKeyChangedHost else { return }
+
+        // Run ssh-keygen to remove the old key
+        let hostname = host.hostname
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-keygen")
+        process.arguments = ["-R", hostname]
+
+        // Suppress output
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+
+        do {
+            try process.run()
+            process.waitUntilExit()
+
+            // If successful, reconnect
+            if process.terminationStatus == 0 {
+                // Find and reconnect the session
+                if let session = currentSession, session.host.id == host.id {
+                    session.reconnect()
+                }
+            }
+        } catch {
+            print("Failed to remove host key: \(error)")
+        }
+
+        hostKeyChangedHost = nil
+        showHostKeyChangedAlert = false
+    }
+
+    /// Dismiss the host key changed alert without fixing
+    func dismissHostKeyChangedAlert() {
+        hostKeyChangedHost = nil
+        showHostKeyChangedAlert = false
+    }
+
+    // MARK: - Unprotected Private Key Handling
+
+    /// Import the private key into app storage and reconnect
+    func fixUnprotectedKeyAndReconnect() {
+        guard let keyPath = unprotectedKeyPath else { return }
+        do {
+            if let identity = try IdentityRepository.shared.findKeyfileIdentity(matchingPath: keyPath),
+               let bookmark = identity.keyPathBookmark {
+                var sourceName = identity.keyDisplayName
+                let importedURL = try BookmarkManager.shared.withAccess(to: bookmark) { sourceURL in
+                    sourceName = sourceName ?? sourceURL.lastPathComponent
+                    return try PrivateKeyStore.shared.importKey(
+                        from: sourceURL,
+                        identityId: identity.id,
+                        displayName: sourceName
+                    )
+                }
+
+                let newBookmark = try BookmarkManager.shared.createBookmark(for: importedURL)
+                var updatedIdentity = identity
+                updatedIdentity.keyPathBookmark = newBookmark
+                if updatedIdentity.keyDisplayName == nil {
+                    updatedIdentity.keyDisplayName = sourceName
+                }
+                try IdentityRepository.shared.update(updatedIdentity)
+
+                if let session = currentSession {
+                    session.reconnect()
+                }
+            } else {
+                print("[KeyTerm] No matching identity for key path: \(keyPath)")
+            }
+        } catch {
+            print("[KeyTerm] Failed to import key to app storage: \(error)")
+        }
+
+        unprotectedKeyPath = nil
+        showUnprotectedKeyAlert = false
+    }
+
+    /// Dismiss the unprotected key alert without fixing
+    func dismissUnprotectedKeyAlert() {
+        unprotectedKeyPath = nil
+        showUnprotectedKeyAlert = false
     }
 }
 

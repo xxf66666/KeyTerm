@@ -251,10 +251,9 @@ struct HostListView: View {
     }
 
     private func connectToHost(_ host: Host) {
-        // Update last connected
-        try? HostRepository.shared.updateLastConnected(host, status: .success)
-        // Create session
-        _ = appState.createSession(for: host)
+        if appState.createSessionIfValid(for: host) != nil {
+            try? HostRepository.shared.updateLastConnected(host, status: .success)
+        }
     }
 
     private func toggleFavorite(_ host: Host) {

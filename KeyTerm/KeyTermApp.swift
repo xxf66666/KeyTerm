@@ -13,5 +13,9 @@ struct KeyTermApp: App {
         WindowGroup {
             ContentView()
         }
+
+        Settings {
+            SettingsView()
+        }
     }
 }

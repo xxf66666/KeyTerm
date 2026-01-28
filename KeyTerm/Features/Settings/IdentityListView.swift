@@ -208,11 +208,17 @@ struct IdentityListView: View {
             defer { url.stopAccessingSecurityScopedResource() }
 
             do {
-                // Create bookmark
-                let bookmark = try BookmarkManager.shared.createBookmark(for: url)
+                let identityId = UUID()
+                let importedURL = try PrivateKeyStore.shared.importKey(
+                    from: url,
+                    identityId: identityId,
+                    displayName: url.lastPathComponent
+                )
+                let bookmark = try BookmarkManager.shared.createBookmark(for: importedURL)
 
                 // Create identity
                 let identity = Identity(
+                    id: identityId,
                     type: .keyfile,
                     keyPathBookmark: bookmark,
                     keyDisplayName: url.lastPathComponent,

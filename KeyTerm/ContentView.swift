@@ -38,7 +38,7 @@ struct ContentView: View {
             HostEditorView(host: nil) { savedHost in
                 if let host = savedHost {
                     try? HostRepository.shared.save(host)
-                    _ = appState.createSession(for: host)
+                    _ = appState.createSessionIfValid(for: host)
                 }
             }
         }
@@ -60,6 +60,35 @@ struct ContentView: View {
             } else {
                 Text("Do you trust this host?")
             }
+        }
+        .alert("⚠️ Host Key Changed", isPresented: $appState.showHostKeyChangedAlert) {
+            Button("Fix & Reconnect", role: .destructive) {
+                appState.fixHostKeyAndReconnect()
+            }
+            Button("Cancel", role: .cancel) {
+                appState.dismissHostKeyChangedAlert()
+            }
+        } message: {
+            let hostname = appState.hostKeyChangedHost?.hostname ?? "unknown"
+            Text("The host key for '\(hostname)' has changed.\n\nThis could mean:\n• The server was reinstalled\n• The SSH key was regenerated\n• Possible security issue\n\nClick 'Fix & Reconnect' to remove the old key and try again.")
+        }
+        .alert("🔐 Private Key Permission Error", isPresented: $appState.showUnprotectedKeyAlert) {
+            Button("Import & Reconnect", role: .destructive) {
+                appState.fixUnprotectedKeyAndReconnect()
+            }
+            Button("Cancel", role: .cancel) {
+                appState.dismissUnprotectedKeyAlert()
+            }
+        } message: {
+            let keyPath = appState.unprotectedKeyPath ?? "unknown"
+            Text("The private key '\(keyPath)' has insecure permissions.\n\nSSH requires private keys to be readable only by the owner.\n\nClick 'Import & Reconnect' to copy the key into KeyTerm's storage with safe permissions (the original file is unchanged).")
+        }
+        .alert("Unable to Connect", isPresented: $appState.showConnectionValidationAlert) {
+            Button("OK", role: .cancel) {
+                appState.dismissConnectionValidationAlert()
+            }
+        } message: {
+            Text(appState.connectionValidationMessage ?? "Please check the host settings.")
         }
     }
 
@@ -336,11 +365,16 @@ struct TerminalContainerView: View {
 // MARK: - Terminal Session View
 struct TerminalSessionView: View {
     let session: SSHSession
+    @State private var appState = AppState.shared
 
     var body: some View {
         VStack(spacing: 0) {
             // Terminal
-            SwiftTermView(session: session)
+            SwiftTermView(
+                session: session,
+                theme: appState.selectedTheme,
+                font: appState.terminalFont
+            )
 
             // Status bar
             SessionStatusBar(session: session)

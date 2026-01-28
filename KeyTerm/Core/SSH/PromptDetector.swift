@@ -15,44 +15,65 @@ final class PromptDetector: Sendable {
         case passphrase(keyPath: String?)
         case hostKeyConfirm(fingerprint: String?)
         case hostKeyChanged
+        case unprotectedPrivateKey(keyPath: String?)
         case connectionRefused
         case connectionTimeout
         case authenticationFailed
     }
 
-    // MARK: - Detection Patterns
+    // MARK: - Pre-compiled Patterns
 
-    /// Password prompt patterns
-    private static let passwordPatterns: [String] = [
-        "[Pp]assword\\s*:",
-        "[Pp]assword for .+:",
-        "\\(.+\\)\\s*[Pp]assword\\s*:",
-        ".+@.+'s password:"
-    ]
+    /// Container for pre-compiled regex patterns (compiled once at app startup)
+    private struct CompiledPatterns: Sendable {
+        let passwordPatterns: [NSRegularExpression]
+        let passphrasePatterns: [NSRegularExpression]
+        let hostKeyPatterns: [NSRegularExpression]
+        let unprotectedKeyPattern: NSRegularExpression?
+        let fingerprintPattern: NSRegularExpression?
 
-    /// Passphrase prompt patterns (with optional key path capture)
-    private static let passphrasePatterns: [String] = [
-        "Enter passphrase for (?:key )?['\"]?(.+?)['\"]?\\s*:",
-        "Enter passphrase for .+:"
-    ]
+        init() {
+            self.passwordPatterns = Self.compile([
+                "[Pp]assword\\s*:",
+                "[Pp]assword for .+:",
+                "\\(.+\\)\\s*[Pp]assword\\s*:",
+                ".+@.+'s password:"
+            ])
+            self.passphrasePatterns = Self.compile([
+                "Enter passphrase for (?:key )?['\"]?(.+?)['\"]?\\s*:",
+                "Enter passphrase for .+:"
+            ])
+            self.hostKeyPatterns = Self.compile([
+                "Are you sure you want to continue connecting \\(yes/no(?:/\\[fingerprint\\])?\\)\\?",
+                "Are you sure you want to continue connecting\\?"
+            ])
+            self.unprotectedKeyPattern = try? NSRegularExpression(
+                pattern: "Permissions [0-9]+ for ['\"]?(.+?)['\"]? are too open",
+                options: []
+            )
+            self.fingerprintPattern = try? NSRegularExpression(
+                pattern: "(?:ED25519|RSA|ECDSA|DSA) key fingerprint is ([A-Za-z0-9:+/=]+)",
+                options: []
+            )
+        }
 
-    /// Host key confirmation patterns
-    private static let hostKeyPatterns: [String] = [
-        "Are you sure you want to continue connecting \\(yes/no(?:/\\[fingerprint\\])?\\)\\?",
-        "Are you sure you want to continue connecting\\?"
-    ]
+        private static func compile(_ patterns: [String]) -> [NSRegularExpression] {
+            patterns.compactMap { try? NSRegularExpression(pattern: $0, options: []) }
+        }
+    }
 
-    /// Host key changed patterns
+    /// Pre-compiled patterns (single static instance, thread-safe)
+    private static let compiled = CompiledPatterns()
+
+    // MARK: - Plain String Patterns (no regex needed)
+
+    /// Host key changed patterns (plain string matching)
     private static let hostKeyChangedPatterns: [String] = [
         "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@",
         "REMOTE HOST IDENTIFICATION HAS CHANGED",
         "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED"
     ]
 
-    /// Fingerprint pattern
-    private static let fingerprintPattern = "(?:ED25519|RSA|ECDSA|DSA) key fingerprint is ([A-Za-z0-9:+/=]+)"
-
-    /// Error patterns
+    /// Error patterns (plain string matching)
     private static let connectionRefusedPattern = "Connection refused"
     private static let connectionTimeoutPattern = "Connection timed out"
     private static let authFailedPatterns = [
@@ -126,25 +147,34 @@ final class PromptDetector: Sendable {
             }
         }
 
+        // Check for unprotected private key file
+        if text.contains("UNPROTECTED PRIVATE KEY FILE") {
+            if let match = firstMatch(regex: Self.compiled.unprotectedKeyPattern, in: text),
+               match.count > 1 {
+                return .unprotectedPrivateKey(keyPath: match[1])
+            }
+            return .unprotectedPrivateKey(keyPath: nil)
+        }
+
         // Check for host key confirmation
-        for pattern in Self.hostKeyPatterns {
-            if matches(pattern: pattern, in: text) {
+        for regex in Self.compiled.hostKeyPatterns {
+            if matches(regex: regex, in: text) {
                 let fingerprint = extractFingerprint(from: text)
                 return .hostKeyConfirm(fingerprint: fingerprint)
             }
         }
 
         // Check for passphrase prompt
-        for pattern in Self.passphrasePatterns {
-            if let match = firstMatch(pattern: pattern, in: text) {
+        for regex in Self.compiled.passphrasePatterns {
+            if let match = firstMatch(regex: regex, in: text) {
                 let keyPath = match.count > 1 ? match[1] : nil
                 return .passphrase(keyPath: keyPath)
             }
         }
 
         // Check for password prompt
-        for pattern in Self.passwordPatterns {
-            if matches(pattern: pattern, in: text) {
+        for regex in Self.compiled.passwordPatterns {
+            if matches(regex: regex, in: text) {
                 return .password
             }
         }
@@ -167,18 +197,15 @@ final class PromptDetector: Sendable {
         return nil
     }
 
-    private func matches(pattern: String, in text: String) -> Bool {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else {
-            return false
-        }
+    /// Check if pre-compiled regex matches text
+    private func matches(regex: NSRegularExpression, in text: String) -> Bool {
         let range = NSRange(text.startIndex..., in: text)
         return regex.firstMatch(in: text, options: [], range: range) != nil
     }
 
-    private func firstMatch(pattern: String, in text: String) -> [String]? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else {
-            return nil
-        }
+    /// Get first match with capture groups using pre-compiled regex
+    private func firstMatch(regex: NSRegularExpression?, in text: String) -> [String]? {
+        guard let regex = regex else { return nil }
         let range = NSRange(text.startIndex..., in: text)
         guard let match = regex.firstMatch(in: text, options: [], range: range) else {
             return nil
@@ -196,7 +223,7 @@ final class PromptDetector: Sendable {
     }
 
     private func extractFingerprint(from text: String) -> String? {
-        guard let match = firstMatch(pattern: Self.fingerprintPattern, in: text),
+        guard let match = firstMatch(regex: Self.compiled.fingerprintPattern, in: text),
               match.count > 1 else {
             return nil
         }

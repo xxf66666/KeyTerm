@@ -9,6 +9,7 @@ import SwiftUI
 import SwiftTerm
 
 class KeyTermTerminalView: TerminalView {
+
     private var keyDownMonitor: Any?
     private var mouseMonitor: Any?
 
@@ -236,23 +237,28 @@ struct SwiftTermView: NSViewRepresentable {
     /// The SSH session to connect to
     let session: SSHSession
 
-    /// Terminal font
-    var font: NSFont = .monospacedSystemFont(ofSize: 14, weight: .regular)
+    /// Terminal theme
+    var theme: TerminalTheme
 
-    /// Terminal colors
-    var foregroundColor: NSColor = .white
-    var backgroundColor: NSColor = .black
+    /// Terminal font
+    var font: NSFont
 
     func makeNSView(context: Context) -> TerminalView {
         // Use our subclass
         let terminalView = KeyTermTerminalView(frame: NSRect.zero)
         terminalView.installEventMonitors()
 
-        // Configure appearance
-        terminalView.configureNativeColors()
+        // Configure appearance from theme
+        terminalView.installColors(theme.ansiColors)
         terminalView.font = font
-        terminalView.nativeForegroundColor = foregroundColor
-        terminalView.nativeBackgroundColor = backgroundColor
+        terminalView.nativeForegroundColor = theme.foregroundColor
+        terminalView.nativeBackgroundColor = theme.backgroundColor
+        terminalView.caretColor = theme.cursorColor
+        terminalView.selectedTextBackgroundColor = theme.selectionColor
+
+        // Track applied theme
+        context.coordinator.lastAppliedThemeId = theme.id
+        context.coordinator.lastAppliedFontSize = font.pointSize
 
         // Enable selection and interaction
         // Set to false to enable native text selection via mouse
@@ -270,20 +276,9 @@ struct SwiftTermView: NSViewRepresentable {
         }
 
         // Connect session output to terminal
-        session.onOutput = { data in
-            Task { @MainActor in
-                if terminalView.selectionActive {
-                    let selectionText = terminalView.getSelection() ?? ""
-                    terminalView.debugLog("onOutput before feed selectionActive=true selectionLength=\(selectionText.count)")
-                }
-                terminalView.feed(byteArray: ArraySlice(data))
-                if terminalView.selectionActive {
-                    let selectionText = terminalView.getSelection() ?? ""
-                    terminalView.debugLog("onOutput after feed selectionActive=true selectionLength=\(selectionText.count)")
-                } else {
-                    terminalView.debugLog("onOutput after feed selectionActive=false")
-                }
-            }
+        // Note: Callback is already on MainActor (from SSHSession), no async hop needed
+        session.onOutput = { [weak terminalView] data in
+            terminalView?.feed(byteArray: ArraySlice(data))
         }
 
         // Connect session and start
@@ -293,9 +288,22 @@ struct SwiftTermView: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: TerminalView, context: Context) {
+        let coordinator = context.coordinator
+
+        // Update theme if changed
+        if coordinator.lastAppliedThemeId != theme.id {
+            nsView.installColors(theme.ansiColors)
+            nsView.nativeForegroundColor = theme.foregroundColor
+            nsView.nativeBackgroundColor = theme.backgroundColor
+            nsView.caretColor = theme.cursorColor
+            nsView.selectedTextBackgroundColor = theme.selectionColor
+            coordinator.lastAppliedThemeId = theme.id
+        }
+
         // Update font if changed
-        if nsView.font != font {
+        if coordinator.lastAppliedFontSize != font.pointSize {
             nsView.font = font
+            coordinator.lastAppliedFontSize = font.pointSize
         }
     }
 
@@ -312,6 +320,8 @@ struct SwiftTermView: NSViewRepresentable {
     class Coordinator: NSObject, TerminalViewDelegate {
         weak var terminalView: TerminalView?
         weak var session: SSHSession?
+        var lastAppliedThemeId: String?
+        var lastAppliedFontSize: CGFloat?
 
         func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
             // Guard against invalid sizes (0 or negative values would crash UInt16 conversion)

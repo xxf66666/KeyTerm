@@ -94,6 +94,17 @@ final class IdentityRepository: Sendable {
         }
     }
 
+    /// Update an identity
+    func update(_ identity: Identity) throws {
+        var mutableIdentity = identity
+        mutableIdentity.updatedAt = Date()
+
+        try database.write { db in
+            let record = IdentityRecord(from: mutableIdentity)
+            try record.update(db)
+        }
+    }
+
     /// Delete an identity
     func delete(_ identity: Identity) throws {
         _ = try database.write { db in
@@ -183,6 +194,21 @@ final class IdentityRepository: Sendable {
         }
 
         return BookmarkManager.shared.validateBookmark(bookmark)
+    }
+
+    /// Find a keyfile identity that matches the given path
+    func findKeyfileIdentity(matchingPath path: String) throws -> Identity? {
+        let identities = try getKeyfiles()
+        for identity in identities {
+            guard let bookmark = identity.keyPathBookmark,
+                  let identityPath = BookmarkManager.shared.filePath(from: bookmark) else {
+                continue
+            }
+            if identityPath == path {
+                return identity
+            }
+        }
+        return nil
     }
 
     // MARK: - Batch Operations

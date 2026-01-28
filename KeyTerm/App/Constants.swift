@@ -33,4 +33,11 @@ enum Constants {
     enum Keychain {
         static let service = "com.xxf.KeyTerm"
     }
+
+    /// Terminal
+    enum Terminal {
+        static let defaultFontSize: CGFloat = 14
+        static let minFontSize: CGFloat = 10
+        static let maxFontSize: CGFloat = 24
+    }
 }
