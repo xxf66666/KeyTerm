@@ -21,6 +21,33 @@ struct HostListView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Search bar
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.tertiary)
+
+                TextField("Search by name or IP...", text: $searchText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+
+            Divider()
+
             // Host list
             if filteredHosts.isEmpty {
                 emptyState
@@ -37,7 +64,6 @@ struct HostListView: View {
                 .listStyle(.inset)
             }
         }
-        .searchable(text: $searchText, prompt: "Search hosts...")
         .navigationTitle(sectionTitle)
         .sheet(isPresented: $showingEditor) {
             HostEditorView(host: editingHost) { savedHost in
@@ -94,7 +120,9 @@ struct HostListView: View {
             host.alias.lowercased().contains(keyword) ||
             host.hostname.lowercased().contains(keyword) ||
             (host.user?.lowercased().contains(keyword) ?? false) ||
-            host.tags.contains { $0.lowercased().contains(keyword) }
+            host.tags.contains { $0.lowercased().contains(keyword) } ||
+            (host.notes?.lowercased().contains(keyword) ?? false) ||
+            String(host.port).contains(keyword)
         }
     }
 
