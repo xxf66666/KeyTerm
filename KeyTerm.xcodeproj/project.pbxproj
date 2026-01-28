@@ -206,7 +206,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				E1BC40002F05B00000AF1796 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
-				E1BC40012F05B00000AF1796 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+				E1BC40012F05B00000AF1796 /* XCLocalSwiftPackageReference "SwiftTerm" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E1BC30012F05A76E00AF1796 /* Products */;
@@ -594,15 +594,14 @@
 				minimumVersion = 7.0.0;
 			};
 		};
-		E1BC40012F05B00000AF1796 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		E1BC40012F05B00000AF1796 /* XCLocalSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LocalPackages/SwiftTerm;
+		};
+/* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		E1BC40022F05B00000AF1796 /* GRDB */ = {
@@ -612,7 +611,6 @@
 		};
 		E1BC40032F05B00000AF1796 /* SwiftTerm */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = E1BC40012F05B00000AF1796 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
 			productName = SwiftTerm;
 		};
 /* End XCSwiftPackageProductDependency section */
