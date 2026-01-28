@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import Combine
 
 struct ContentView: View {
     @State private var appState = AppState.shared
@@ -396,23 +397,40 @@ struct TerminalSessionView: View {
     var isFocused: Bool = true
     @State private var appState = AppState.shared
 
+    /// Whether the terminal has ever been connected (once true, never goes back)
+    @State private var hasConnected = false
+
     var body: some View {
         VStack(spacing: 0) {
-            // Terminal with connection progress overlay
             ZStack {
-                SwiftTermView(
-                    session: session,
-                    theme: appState.selectedTheme,
-                    font: appState.terminalFont,
-                    isFocused: isFocused
-                )
+                // Terminal: only shown after first successful connection
+                if hasConnected {
+                    SwiftTermView(
+                        session: session,
+                        theme: appState.selectedTheme,
+                        font: appState.terminalFont,
+                        isFocused: isFocused
+                    )
+                    .transition(.opacity)
+                }
 
-                if session.connectionLog.isActive {
-                    ConnectionProgressView(log: session.connectionLog)
-                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                // Connection panel: shown until first connection succeeds
+                if !hasConnected {
+                    ConnectionProgressPanel(session: session)
+                        .transition(.opacity)
                 }
             }
-            .animation(.easeInOut(duration: 0.3), value: session.connectionLog.isActive)
+            .animation(.easeInOut(duration: 0.4), value: hasConnected)
+            .onChange(of: session.state) { _, newState in
+                if case .connected = newState {
+                    hasConnected = true
+                }
+            }
+            .onAppear {
+                if case .connected = session.state {
+                    hasConnected = true
+                }
+            }
 
             // Status bar
             SessionStatusBar(session: session)
@@ -420,77 +438,185 @@ struct TerminalSessionView: View {
     }
 }
 
-// MARK: - Connection Progress View
-struct ConnectionProgressView: View {
-    let log: ConnectionLog
+// MARK: - Connection Progress Panel (full replacement for terminal)
+struct ConnectionProgressPanel: View {
+    let session: SSHSession
+    @State private var glowPulse = false
+    @State private var dotCount = 0
+    private let timer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
+        ZStack {
+            // Dark terminal-matching background
+            Color(red: 0.06, green: 0.06, blue: 0.08)
 
-            VStack(spacing: 16) {
-                // Title
-                HStack(spacing: 10) {
-                    ProgressView()
-                        .scaleEffect(0.7)
-                        .controlSize(.small)
+            // Subtle radial glow
+            RadialGradient(
+                colors: [Color.cyan.opacity(glowPulse ? 0.06 : 0.02), Color.clear],
+                center: .center,
+                startRadius: 20,
+                endRadius: 300
+            )
+            .animation(.easeInOut(duration: 2.5).repeatForever(autoreverses: true), value: glowPulse)
 
-                    Text("Establishing Connection")
-                        .font(.system(size: 14, weight: .semibold))
-                }
+            VStack(spacing: 0) {
+                Spacer()
 
-                // Log entries
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(log.entries) { entry in
-                        HStack(spacing: 10) {
-                            // Status icon
-                            Group {
-                                switch entry.status {
-                                case .inProgress:
-                                    ProgressView()
-                                        .scaleEffect(0.5)
-                                        .controlSize(.mini)
-                                        .frame(width: 14, height: 14)
-                                case .completed:
-                                    Image(systemName: entry.phase == .failed ? "xmark.circle.fill" : "checkmark.circle.fill")
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(entry.phase == .failed ? .red : .green)
-                                case .failed:
-                                    Image(systemName: "xmark.circle.fill")
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(.red)
-                                }
-                            }
+                // Host identity block
+                VStack(spacing: 16) {
+                    // Icon
+                    ZStack {
+                        Circle()
+                            .fill(Color.cyan.opacity(0.08))
+                            .frame(width: 72, height: 72)
 
-                            Text(entry.message)
-                                .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(entry.status == .failed ? .red : .secondary)
+                        Circle()
+                            .stroke(Color.cyan.opacity(0.25), lineWidth: 1)
+                            .frame(width: 72, height: 72)
 
-                            Spacer()
+                        Image(systemName: session.host.iconName ?? "server.rack")
+                            .font(.system(size: 28, weight: .light))
+                            .foregroundStyle(Color.cyan.opacity(0.8))
+                    }
 
-                            // Timestamp
-                            Text(entry.timestamp, format: .dateTime.hour().minute().second())
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(.tertiary)
-                        }
+                    // Host info
+                    VStack(spacing: 6) {
+                        Text(session.host.displayName)
+                            .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.white)
+
+                        Text(session.host.connectionString)
+                            .font(.system(size: 13, design: .monospaced))
+                            .foregroundStyle(Color.white.opacity(0.4))
                     }
                 }
+                .padding(.bottom, 36)
+
+                // Step list
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(session.connectionLog.entries.enumerated()), id: \.element.id) { index, entry in
+                        ConnectionStepRow(
+                            entry: entry,
+                            isLast: index == session.connectionLog.entries.count - 1,
+                            dotCount: dotCount
+                        )
+                    }
+                }
+                .frame(width: 340)
+
+                Spacer()
+
+                // Bottom hint
+                if session.connectionLog.isActive {
+                    Text("Establishing secure connection" + String(repeating: ".", count: dotCount))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Color.white.opacity(0.2))
+                        .frame(height: 16, alignment: .leading)
+                        .padding(.bottom, 24)
+                }
             }
-            .padding(20)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(Color.cyan.opacity(0.2), lineWidth: 1)
-                    )
-                    .shadow(color: .black.opacity(0.2), radius: 20, y: 10)
-            )
-            .frame(maxWidth: 420)
-            .padding(.bottom, 40)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.opacity(0.3))
+        .onAppear {
+            glowPulse = true
+        }
+        .onReceive(timer) { _ in
+            if session.connectionLog.isActive {
+                dotCount = (dotCount % 3) + 1
+            }
+        }
+    }
+}
+
+// MARK: - Connection Step Row
+struct ConnectionStepRow: View {
+    let entry: ConnectionLog.Entry
+    let isLast: Bool
+    let dotCount: Int
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            // Timeline indicator
+            VStack(spacing: 0) {
+                // Status dot
+                ZStack {
+                    switch entry.status {
+                    case .inProgress:
+                        Circle()
+                            .fill(Color.cyan.opacity(0.2))
+                            .frame(width: 18, height: 18)
+
+                        Circle()
+                            .fill(Color.cyan)
+                            .frame(width: 8, height: 8)
+
+                    case .completed:
+                        if entry.phase == .failed {
+                            Circle()
+                                .fill(Color.red.opacity(0.15))
+                                .frame(width: 18, height: 18)
+                            Image(systemName: "xmark")
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(.red)
+                        } else {
+                            Circle()
+                                .fill(Color.green.opacity(0.15))
+                                .frame(width: 18, height: 18)
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(.green)
+                        }
+
+                    case .failed:
+                        Circle()
+                            .fill(Color.red.opacity(0.15))
+                            .frame(width: 18, height: 18)
+                        Image(systemName: "xmark")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(.red)
+                    }
+                }
+                .frame(width: 18, height: 18)
+
+                // Connector line
+                if !isLast {
+                    Rectangle()
+                        .fill(lineColor)
+                        .frame(width: 1, height: 20)
+                }
+            }
+
+            // Content
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.message)
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(textColor)
+
+                Text(entry.timestamp, format: .dateTime.hour().minute().second())
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.2))
+            }
+            .padding(.top, -1)
+
+            Spacer()
+        }
+    }
+
+    private var textColor: Color {
+        switch entry.status {
+        case .inProgress: return Color.cyan
+        case .completed:
+            return entry.phase == .failed ? .red : Color.white.opacity(0.5)
+        case .failed: return .red
+        }
+    }
+
+    private var lineColor: Color {
+        switch entry.status {
+        case .inProgress: return Color.cyan.opacity(0.2)
+        case .completed:
+            return entry.phase == .failed ? Color.red.opacity(0.2) : Color.green.opacity(0.2)
+        case .failed: return Color.red.opacity(0.2)
+        }
     }
 }
 
