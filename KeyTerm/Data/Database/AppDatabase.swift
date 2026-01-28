@@ -43,6 +43,9 @@ final class AppDatabase: Sendable {
     private init() throws {
         dbQueue = try DatabaseQueue(path: Self.databasePath)
         try migrator.migrate(dbQueue)
+
+        // Initialize default tags if needed
+        try? HostTagRepository(database: self).initializeDefaultsIfNeeded()
     }
 
     // MARK: - Migrations
@@ -114,6 +117,19 @@ final class AppDatabase: Sendable {
             try db.alter(table: "host") { t in
                 t.add(column: "iconName", .text)
             }
+        }
+
+        // M5: Host tags catalog
+        migrator.registerMigration("v4_host_tags") { db in
+            try db.create(table: "hostTag") { t in
+                t.column("id", .text).primaryKey()
+                t.column("name", .text).notNull().unique()
+                t.column("colorHex", .text)
+                t.column("order", .integer).notNull().defaults(to: 0)
+                t.column("createdAt", .datetime).notNull()
+            }
+
+            try db.create(index: "hostTag_order", on: "hostTag", columns: ["order"])
         }
 
         return migrator

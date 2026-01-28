@@ -12,6 +12,9 @@ struct HostEditorView: View {
     /// The host being edited (nil for new host)
     let host: Host?
 
+    /// Available tags for selection
+    var availableTags: [HostTag] = []
+
     /// Callback when host is saved
     let onSave: (Host?) -> Void
 
@@ -23,7 +26,7 @@ struct HostEditorView: View {
     @State private var user: String = ""
     @State private var port: String = "22"
     @State private var notes: String = ""
-    @State private var tags: String = ""
+    @State private var selectedTags: Set<String> = []
     @State private var isFavorite: Bool = false
 
     // Icon
@@ -259,23 +262,38 @@ struct HostEditorView: View {
                 }
 
                 Section {
-                    LabeledContent {
-                        TextField("", text: $tags, prompt: Text("production, web, aws").foregroundStyle(.tertiary))
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 13, design: .monospaced))
-                            .padding(8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(Color(nsColor: .textBackgroundColor))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6)
-                                            .stroke(Color.cyan.opacity(0.2), lineWidth: 1)
+                    if availableTags.isEmpty {
+                        LabeledContent {
+                            Text("No tags available")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.tertiary)
+                        } label: {
+                            Text("Tags")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        LabeledContent {
+                            FlowLayout(spacing: 6) {
+                                ForEach(availableTags) { tag in
+                                    TagToggleChip(
+                                        tag: tag,
+                                        isSelected: selectedTags.contains(tag.name),
+                                        onToggle: {
+                                            if selectedTags.contains(tag.name) {
+                                                selectedTags.remove(tag.name)
+                                            } else {
+                                                selectedTags.insert(tag.name)
+                                            }
+                                        }
                                     )
-                            )
-                    } label: {
-                        Text("Tags")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.secondary)
+                                }
+                            }
+                        } label: {
+                            Text("Tags")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
                     }
 
                     Toggle(isOn: $isFavorite) {
@@ -553,7 +571,7 @@ struct HostEditorView: View {
         user = host.user ?? ""
         port = String(host.port)
         notes = host.notes ?? ""
-        tags = host.tags.joined(separator: ", ")
+        selectedTags = Set(host.tags)
         isFavorite = host.isFavorite
         proxyJump = host.proxyJump ?? ""
         extraOptions = host.extraOptions ?? ""
@@ -568,10 +586,7 @@ struct HostEditorView: View {
         guard isValid else { return }
 
         let parsedPort = Int(port) ?? 22
-        let parsedTags = tags
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
+        let parsedTags = Array(selectedTags).sorted()
 
         let savedHost = Host(
             id: host?.id ?? UUID(),
@@ -600,6 +615,84 @@ struct HostEditorView: View {
 
         onSave(savedHost)
         dismiss()
+    }
+}
+
+// MARK: - Tag Toggle Chip
+
+struct TagToggleChip: View {
+    let tag: HostTag
+    let isSelected: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(tag.colorHex.flatMap { Color(hex: $0) } ?? .gray)
+                    .frame(width: 8, height: 8)
+                Text(tag.name)
+                    .font(.system(size: 11))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(
+                Capsule()
+                    .fill(isSelected ? (tag.colorHex.flatMap { Color(hex: $0) } ?? .gray).opacity(0.2) : Color(nsColor: .controlBackgroundColor))
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(isSelected ? (tag.colorHex.flatMap { Color(hex: $0) } ?? .gray) : Color.clear, lineWidth: 1)
+            )
+            .foregroundStyle(isSelected ? .primary : .secondary)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Flow Layout
+
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let result = FlowResult(in: proposal.width ?? 0, subviews: subviews, spacing: spacing)
+        return result.size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = FlowResult(in: bounds.width, subviews: subviews, spacing: spacing)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX + result.positions[index].x, y: bounds.minY + result.positions[index].y), proposal: .unspecified)
+        }
+    }
+
+    struct FlowResult {
+        var size: CGSize = .zero
+        var positions: [CGPoint] = []
+
+        init(in maxWidth: CGFloat, subviews: Subviews, spacing: CGFloat) {
+            var x: CGFloat = 0
+            var y: CGFloat = 0
+            var rowHeight: CGFloat = 0
+
+            for subview in subviews {
+                let size = subview.sizeThatFits(.unspecified)
+
+                if x + size.width > maxWidth && x > 0 {
+                    x = 0
+                    y += rowHeight + spacing
+                    rowHeight = 0
+                }
+
+                positions.append(CGPoint(x: x, y: y))
+                rowHeight = max(rowHeight, size.height)
+                x += size.width + spacing
+                self.size.width = max(self.size.width, x - spacing)
+            }
+
+            self.size.height = y + rowHeight
+        }
     }
 }
 

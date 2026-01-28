@@ -171,7 +171,18 @@ class KeyTermTerminalView: TerminalView {
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
             guard let self = self else { return event }
             guard let window = self.window, window === event.window else { return event }
-            let location = self.convert(event.locationInWindow, from: nil)
+
+            // Use hitTest to find the actual view under the click
+            // This is critical when multiple terminals are stacked in ZStack
+            let windowLocation = event.locationInWindow
+            guard let contentView = window.contentView else { return event }
+            let hitView = contentView.hitTest(contentView.convert(windowLocation, from: nil))
+
+            // Only handle if this terminal is the actual target (or contains the target)
+            let isTargetView = hitView === self || (hitView?.isDescendant(of: self) ?? false)
+            guard isTargetView else { return event }
+
+            let location = self.convert(windowLocation, from: nil)
             if event.type == .leftMouseDown {
                 self.debugLog("mouseDown inBounds=\(self.bounds.contains(location)) firstResponder=\(String(describing: type(of: window.firstResponder)))")
             }
@@ -306,13 +317,15 @@ struct SwiftTermView: NSViewRepresentable {
             coordinator.lastAppliedFontSize = font.pointSize
         }
 
-        // Transfer first responder when this terminal becomes focused
-        if isFocused && !coordinator.lastFocusedState {
-            DispatchQueue.main.async {
-                nsView.window?.makeFirstResponder(nsView)
+        // Transfer first responder when focus state changes
+        if isFocused != coordinator.lastFocusedState {
+            if isFocused {
+                DispatchQueue.main.async {
+                    nsView.window?.makeFirstResponder(nsView)
+                }
             }
+            coordinator.lastFocusedState = isFocused
         }
-        coordinator.lastFocusedState = isFocused
     }
 
     static func dismantleNSView(_ nsView: TerminalView, coordinator: Coordinator) {

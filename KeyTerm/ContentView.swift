@@ -37,7 +37,13 @@ struct ContentView: View {
         .navigationTitle("")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                toolbarItems
+                Button {
+                    showHostEditor = true
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .help("Add Host (⌘N)")
+                .keyboardShortcut("n", modifiers: [.command])
             }
         }
         .sheet(isPresented: $showHostEditor) {
@@ -98,27 +104,8 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder
-    private var toolbarItems: some View {
-        Button {
-            showHostEditor = true
-        } label: {
-            Image(systemName: "plus")
-        }
-        .help("Add Host (⌘N)")
-        .keyboardShortcut("n", modifiers: [.command])
-
-        Button {
-            appState.showCommandPalette = true
-        } label: {
-            Image(systemName: "command")
-        }
-        .help("Command Palette (⌘K)")
-        .keyboardShortcut("k", modifiers: [.command])
-    }
-
-
 }
+
 
 // MARK: - Password Input Sheet
 struct PasswordInputSheet: View {
@@ -278,30 +265,6 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: $appState.selectedSidebarSection) {
-            Section {
-                SidebarItem(
-                    icon: "star.fill",
-                    title: "Favorites",
-                    iconColor: .yellow,
-                    isSelected: appState.selectedSidebarSection == .favorites
-                )
-                .tag(SidebarSection.favorites)
-
-                SidebarItem(
-                    icon: "clock.fill",
-                    title: "Recent",
-                    iconColor: .cyan,
-                    isSelected: appState.selectedSidebarSection == .recent
-                )
-                .tag(SidebarSection.recent)
-            } header: {
-                Text("Quick Access")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-                    .tracking(0.5)
-            }
-
             Section {
                 SidebarItem(
                     icon: "server.rack",

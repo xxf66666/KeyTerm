@@ -321,8 +321,6 @@ final class AppState {
 
 // MARK: - Sidebar Section
 enum SidebarSection: Hashable {
-    case favorites
-    case recent
     case group(UUID)
     case allHosts
     case keys
