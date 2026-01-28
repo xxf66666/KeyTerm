@@ -109,6 +109,13 @@ final class AppDatabase: Sendable {
             try db.create(index: "identity_createdAt", on: "identity", columns: ["createdAt"])
         }
 
+        // M4: Host icon
+        migrator.registerMigration("v3_host_icon") { db in
+            try db.alter(table: "host") { t in
+                t.add(column: "iconName", .text)
+            }
+        }
+
         return migrator
     }
 

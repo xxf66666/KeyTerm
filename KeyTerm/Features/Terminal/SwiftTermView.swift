@@ -281,9 +281,6 @@ struct SwiftTermView: NSViewRepresentable {
             terminalView?.feed(byteArray: ArraySlice(data))
         }
 
-        // Connect session and start
-        session.connect()
-
         return terminalView
     }
 

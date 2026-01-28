@@ -39,17 +39,6 @@ struct HostListView: View {
         }
         .searchable(text: $searchText, prompt: "Search hosts...")
         .navigationTitle(sectionTitle)
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    editingHost = nil
-                    showingEditor = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .help("Add Host")
-            }
-        }
         .sheet(isPresented: $showingEditor) {
             HostEditorView(host: editingHost) { savedHost in
                 if let saved = savedHost {
@@ -91,6 +80,8 @@ struct HostListView: View {
             return "Group" // TODO: Get group name
         case .allHosts:
             return "All Hosts"
+        case .keys:
+            return "SSH Keys"
         }
     }
 
@@ -173,6 +164,7 @@ struct HostListView: View {
         case .recent: return "clock"
         case .group: return "folder"
         case .allHosts: return "server.rack"
+        case .keys: return "key"
         }
     }
 
@@ -182,6 +174,7 @@ struct HostListView: View {
         case .recent: return "No Recent Connections"
         case .group: return "Empty Group"
         case .allHosts: return "No Hosts"
+        case .keys: return "No SSH Keys"
         }
     }
 
@@ -191,6 +184,7 @@ struct HostListView: View {
         case .recent: return "Your recent connections will appear here"
         case .group: return "Add hosts to this group"
         case .allHosts: return "Add your first host to get started"
+        case .keys: return "Add SSH keys for authentication"
         }
     }
 
@@ -243,6 +237,8 @@ struct HostListView: View {
                 hosts = try HostRepository.shared.getByGroup(groupId: id)
             case .allHosts:
                 hosts = try HostRepository.shared.getAll()
+            case .keys:
+                hosts = []
             }
         } catch {
             print("Failed to load hosts: \(error)")
@@ -275,16 +271,19 @@ struct HostRowView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            // Status indicator with glow
+            // Host icon
             ZStack {
                 Circle()
-                    .fill(statusColor.opacity(0.2))
-                    .frame(width: 16, height: 16)
-                    .blur(radius: 3)
-                
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 8, height: 8)
+                    .fill(statusColor.opacity(0.15))
+                    .frame(width: 32, height: 32)
+                    .overlay(
+                        Circle()
+                            .stroke(statusColor.opacity(0.3), lineWidth: 1)
+                    )
+
+                Image(systemName: host.iconName ?? "server.rack")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(statusColor)
             }
 
             VStack(alignment: .leading, spacing: 4) {

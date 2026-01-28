@@ -20,6 +20,7 @@ struct Host: Codable, Identifiable, Hashable, Sendable {
     var proxyJump: String?
     var identityId: UUID?
     var extraOptions: String?
+    var iconName: String?
     var createdAt: Date
     var updatedAt: Date
     var lastConnectedAt: Date?
@@ -43,6 +44,7 @@ struct Host: Codable, Identifiable, Hashable, Sendable {
         proxyJump: String? = nil,
         identityId: UUID? = nil,
         extraOptions: String? = nil,
+        iconName: String? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
         lastConnectedAt: Date? = nil,
@@ -60,6 +62,7 @@ struct Host: Codable, Identifiable, Hashable, Sendable {
         self.proxyJump = proxyJump
         self.identityId = identityId
         self.extraOptions = extraOptions
+        self.iconName = iconName
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.lastConnectedAt = lastConnectedAt

@@ -56,7 +56,10 @@ enum SSHSessionError: Error, Equatable, Sendable {
 /// Manages an SSH connection session
 @Observable
 @MainActor
-final class SSHSession {
+final class SSHSession: Identifiable {
+    /// Unique session identifier
+    let id = UUID()
+
     /// The host configuration
     let host: Host
 
@@ -66,6 +69,9 @@ final class SSHSession {
     /// Session title (for tab display)
     var title: String
 
+    /// Connection progress log
+    let connectionLog = ConnectionLog()
+
     /// PTY controller
     private var pty: PTYController?
 
@@ -74,6 +80,11 @@ final class SSHSession {
 
     /// Background queue for prompt detection (moves regex matching off main thread)
     private let promptQueue = DispatchQueue(label: "com.keyterm.prompt", qos: .userInitiated)
+
+    /// Tracks bytes received since last prompt to detect successful connection
+    private var bytesReceivedSinceLastPrompt = 0
+    /// Threshold for assuming connection is established (shell banner/prompt received)
+    private static let connectedThreshold = 64
 
     /// Callback for terminal output data (called directly on MainActor for low latency)
     var onOutput: ((Data) -> Void)?
@@ -98,6 +109,9 @@ final class SSHSession {
         state = .connecting
         onStateChange?(state)
         promptDetector.clear()
+        bytesReceivedSinceLastPrompt = 0
+        connectionLog.start()
+        connectionLog.addEntry(phase: .connecting, message: "Connecting to \(host.hostname):\(host.port)...")
 
         // Resolve identity if needed
         var identity: Identity?
@@ -237,13 +251,29 @@ final class SSHSession {
         // Note: We're already on MainActor, so this is synchronous
         onOutput?(data)
 
+        // Track bytes to detect successful connection
+        if state == .connecting {
+            bytesReceivedSinceLastPrompt += data.count
+        }
+
         // Check for prompts in background (moves regex matching off main thread)
         // This reduces main thread blocking by ~0.5-2ms per data chunk
         promptQueue.async { [weak self] in
             guard let self = self else { return }
             if let promptType = self.promptDetector.feed(data) {
                 DispatchQueue.main.async {
+                    self.bytesReceivedSinceLastPrompt = 0
                     self.handlePrompt(promptType)
+                }
+            } else {
+                // No prompt detected - if enough output received, we're likely connected
+                DispatchQueue.main.async {
+                    if self.state == .connecting,
+                       self.bytesReceivedSinceLastPrompt >= Self.connectedThreshold {
+                        self.state = .connected
+                        self.onStateChange?(self.state)
+                        self.connectionLog.markConnected()
+                    }
                 }
             }
         }
@@ -252,6 +282,7 @@ final class SSHSession {
     private func handlePrompt(_ promptType: PromptDetector.PromptType) {
         switch promptType {
         case .password:
+            connectionLog.addEntry(phase: .authenticating, message: "Password authentication requested")
             // Try auto-fill from keychain asynchronously
             // This moves the 5-50ms Keychain query off the main thread
             Task.detached(priority: .userInitiated) { [weak self] in
@@ -270,6 +301,7 @@ final class SSHSession {
             }
 
         case .passphrase(let keyPath):
+            connectionLog.addEntry(phase: .authenticating, message: "Passphrase required for key")
             // Try auto-fill from keychain asynchronously
             Task.detached(priority: .userInitiated) { [weak self, keyPath] in
                 guard let self = self else { return }
@@ -290,28 +322,34 @@ final class SSHSession {
             }
 
         case .hostKeyConfirm(let fingerprint):
+            connectionLog.addEntry(phase: .hostKeyVerification, message: "Verifying host key...")
             state = .waitingForHostKeyConfirm(fingerprint: fingerprint)
             onStateChange?(state)
 
         case .hostKeyChanged:
+            connectionLog.markFailed(message: "Host key has changed")
             state = .failed(.hostKeyChanged)
             onStateChange?(state)
             disconnect()
 
         case .unprotectedPrivateKey(let keyPath):
+            connectionLog.markFailed(message: "Private key has insecure permissions")
             state = .failed(.unprotectedPrivateKey(keyPath: keyPath))
             onStateChange?(state)
             disconnect()
 
         case .connectionRefused:
+            connectionLog.markFailed(message: "Connection refused")
             state = .failed(.connectionRefused)
             onStateChange?(state)
 
         case .connectionTimeout:
+            connectionLog.markFailed(message: "Connection timed out")
             state = .failed(.connectionTimeout)
             onStateChange?(state)
 
         case .authenticationFailed:
+            connectionLog.markFailed(message: "Authentication failed")
             state = .failed(.authenticationFailed)
             onStateChange?(state)
         }

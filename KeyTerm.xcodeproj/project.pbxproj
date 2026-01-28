@@ -206,7 +206,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				E1BC40002F05B00000AF1796 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
-				E1BC40012F05B00000AF1796 /* XCLocalSwiftPackageReference "SwiftTerm" */,
+				E1BC40012F05B00000AF1796 /* XCLocalSwiftPackageReference "LocalPackages/SwiftTerm" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E1BC30012F05A76E00AF1796 /* Products */;
@@ -585,6 +585,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		E1BC40012F05B00000AF1796 /* XCLocalSwiftPackageReference "LocalPackages/SwiftTerm" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LocalPackages/SwiftTerm;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		E1BC40002F05B00000AF1796 /* XCRemoteSwiftPackageReference "GRDB.swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -595,13 +602,6 @@
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCLocalSwiftPackageReference section */
-		E1BC40012F05B00000AF1796 /* XCLocalSwiftPackageReference "SwiftTerm" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = LocalPackages/SwiftTerm;
-		};
-/* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		E1BC40022F05B00000AF1796 /* GRDB */ = {

@@ -26,6 +26,7 @@ struct HostRecord: Codable, FetchableRecord, PersistableRecord {
     var proxyJump: String?
     var identityId: String?
     var extraOptions: String?
+    var iconName: String?
     var createdAt: Date
     var updatedAt: Date
     var lastConnectedAt: Date?
@@ -45,6 +46,7 @@ struct HostRecord: Codable, FetchableRecord, PersistableRecord {
         self.proxyJump = host.proxyJump
         self.identityId = host.identityId?.uuidString
         self.extraOptions = host.extraOptions
+        self.iconName = host.iconName
         self.createdAt = host.createdAt
         self.updatedAt = host.updatedAt
         self.lastConnectedAt = host.lastConnectedAt
@@ -74,6 +76,7 @@ struct HostRecord: Codable, FetchableRecord, PersistableRecord {
             proxyJump: proxyJump,
             identityId: identityId.flatMap { UUID(uuidString: $0) },
             extraOptions: extraOptions,
+            iconName: iconName,
             createdAt: createdAt,
             updatedAt: updatedAt,
             lastConnectedAt: lastConnectedAt,

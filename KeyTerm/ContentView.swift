@@ -21,9 +21,14 @@ struct ContentView: View {
                     ideal: Constants.UI.sidebarIdealWidth
                 )
         } content: {
-            // Host List
-            HostListView(section: appState.selectedSidebarSection)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+            // Content based on sidebar selection
+            if appState.selectedSidebarSection == .keys {
+                IdentityListView()
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+            } else {
+                HostListView(section: appState.selectedSidebarSection)
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+            }
         } detail: {
             // Terminal
             TerminalContainerView(onAddHost: { showHostEditor = true })
@@ -311,6 +316,22 @@ struct SidebarView: View {
                     .textCase(.uppercase)
                     .tracking(0.5)
             }
+
+            Section {
+                SidebarItem(
+                    icon: "key.fill",
+                    title: "SSH Keys",
+                    iconColor: .cyan,
+                    isSelected: appState.selectedSidebarSection == .keys
+                )
+                .tag(SidebarSection.keys)
+            } header: {
+                Text("Management")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                    .tracking(0.5)
+            }
         }
         .listStyle(.sidebar)
         .navigationTitle("KeyTerm")
@@ -352,11 +373,18 @@ struct TerminalContainerView: View {
                 SessionTabBar(onAddHost: onAddHost)
             }
 
-            // Terminal or Empty State
-            if let session = appState.currentSession {
-                TerminalSessionView(session: session)
-            } else {
+            // Terminal views: ZStack keeps all alive, only selected is visible
+            if appState.sessions.isEmpty {
                 EmptyStateView(onAddHost: onAddHost)
+            } else {
+                ZStack {
+                    ForEach(appState.sessions) { session in
+                        let isSelected = appState.currentSession?.id == session.id
+                        TerminalSessionView(session: session)
+                            .opacity(isSelected ? 1 : 0)
+                            .allowsHitTesting(isSelected)
+                    }
+                }
             }
         }
     }
@@ -369,12 +397,20 @@ struct TerminalSessionView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Terminal
-            SwiftTermView(
-                session: session,
-                theme: appState.selectedTheme,
-                font: appState.terminalFont
-            )
+            // Terminal with connection progress overlay
+            ZStack {
+                SwiftTermView(
+                    session: session,
+                    theme: appState.selectedTheme,
+                    font: appState.terminalFont
+                )
+
+                if session.connectionLog.isActive {
+                    ConnectionProgressView(log: session.connectionLog)
+                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                }
+            }
+            .animation(.easeInOut(duration: 0.3), value: session.connectionLog.isActive)
 
             // Status bar
             SessionStatusBar(session: session)
@@ -382,24 +418,114 @@ struct TerminalSessionView: View {
     }
 }
 
+// MARK: - Connection Progress View
+struct ConnectionProgressView: View {
+    let log: ConnectionLog
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer()
+
+            VStack(spacing: 16) {
+                // Title
+                HStack(spacing: 10) {
+                    ProgressView()
+                        .scaleEffect(0.7)
+                        .controlSize(.small)
+
+                    Text("Establishing Connection")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+
+                // Log entries
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(log.entries) { entry in
+                        HStack(spacing: 10) {
+                            // Status icon
+                            Group {
+                                switch entry.status {
+                                case .inProgress:
+                                    ProgressView()
+                                        .scaleEffect(0.5)
+                                        .controlSize(.mini)
+                                        .frame(width: 14, height: 14)
+                                case .completed:
+                                    Image(systemName: entry.phase == .failed ? "xmark.circle.fill" : "checkmark.circle.fill")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(entry.phase == .failed ? .red : .green)
+                                case .failed:
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.red)
+                                }
+                            }
+
+                            Text(entry.message)
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(entry.status == .failed ? .red : .secondary)
+
+                            Spacer()
+
+                            // Timestamp
+                            Text(entry.timestamp, format: .dateTime.hour().minute().second())
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+            }
+            .padding(20)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(Color.cyan.opacity(0.2), lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(0.2), radius: 20, y: 10)
+            )
+            .frame(maxWidth: 420)
+            .padding(.bottom, 40)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.3))
+    }
+}
+
 // MARK: - Session Status Bar
 struct SessionStatusBar: View {
     let session: SSHSession
+    @State private var isPulsing = false
 
     var body: some View {
         HStack(spacing: 12) {
-            // Status indicator with glow effect
+            // Status indicator with glow effect and pulse animation
             ZStack {
                 Circle()
                     .fill(statusColor.opacity(0.2))
                     .frame(width: 16, height: 16)
                     .blur(radius: 4)
-                
+
+                if session.isConnecting {
+                    Circle()
+                        .fill(statusColor.opacity(0.3))
+                        .frame(width: 14, height: 14)
+                        .scaleEffect(isPulsing ? 1.5 : 0.8)
+                        .opacity(isPulsing ? 0 : 0.8)
+                        .animation(.easeInOut(duration: 1.2).repeatForever(autoreverses: false), value: isPulsing)
+                }
+
                 Circle()
                     .fill(statusColor)
                     .frame(width: 8, height: 8)
             }
             .animation(.easeInOut(duration: 0.3), value: statusColor)
+            .onChange(of: session.isConnecting) { _, isConnecting in
+                isPulsing = isConnecting
+            }
+            .onAppear {
+                isPulsing = session.isConnecting
+            }
 
             Text(statusText)
                 .font(.system(size: 12, design: .monospaced))
@@ -520,7 +646,7 @@ struct SessionTabBar: View {
         HStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {
-                    ForEach(Array(appState.sessions.enumerated()), id: \.element.host.id) { index, session in
+                    ForEach(Array(appState.sessions.enumerated()), id: \.element.id) { index, session in
                         SessionTab(
                             session: session,
                             isSelected: appState.selectedSessionIndex == index,

@@ -26,10 +26,16 @@ struct HostEditorView: View {
     @State private var tags: String = ""
     @State private var isFavorite: Bool = false
 
+    // Icon
+    @State private var selectedIcon: String?
+    @State private var showingIconPicker = false
+
     // Authentication
     @State private var selectedIdentityId: UUID?
     @State private var identities: [Identity] = []
     @State private var showingIdentityManager = false
+    @State private var password: String = ""
+    @State private var hasExistingPassword = false
 
     // Advanced options
     @State private var showAdvanced = false
@@ -50,6 +56,36 @@ struct HostEditorView: View {
             Form {
                 // Basic section
                 Section {
+                    LabeledContent {
+                        Button {
+                            showingIconPicker = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .fill(Color(nsColor: .controlBackgroundColor))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 8)
+                                                .stroke(Color.cyan.opacity(0.2), lineWidth: 1)
+                                        )
+                                        .frame(width: 40, height: 40)
+
+                                    Image(systemName: selectedIcon ?? "server.rack")
+                                        .font(.system(size: 18))
+                                        .foregroundStyle(selectedIcon != nil ? .cyan : .secondary)
+                                }
+                                Text(selectedIcon != nil ? "Change" : "Select")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    } label: {
+                        Text("Icon")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+
                     LabeledContent {
                         TextField("", text: $alias, prompt: Text("My Server").foregroundStyle(.tertiary))
                             .textFieldStyle(.plain)
@@ -152,7 +188,7 @@ struct HostEditorView: View {
                 Section {
                     LabeledContent {
                         Picker("", selection: $selectedIdentityId) {
-                            Text("Password Only")
+                            Text("None (password auth)")
                                 .tag(nil as UUID?)
 
                             ForEach(identities) { identity in
@@ -167,6 +203,34 @@ struct HostEditorView: View {
                         .pickerStyle(.menu)
                     } label: {
                         Text("Identity")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    LabeledContent {
+                        HStack(spacing: 8) {
+                            SecureField("", text: $password, prompt: Text(hasExistingPassword ? "••••••••" : "Optional").foregroundStyle(.tertiary))
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 13, design: .monospaced))
+                                .padding(8)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(Color(nsColor: .textBackgroundColor))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 6)
+                                                .stroke(Color.cyan.opacity(0.2), lineWidth: 1)
+                                        )
+                                )
+
+                            if hasExistingPassword && password.isEmpty {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(.green)
+                                    .help("Password saved in Keychain")
+                            }
+                        }
+                    } label: {
+                        Text("Password")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
@@ -187,6 +251,12 @@ struct HostEditorView: View {
                     Text("Authentication")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.primary)
+                } footer: {
+                    if selectedIdentityId != nil {
+                        Text("Key and password can be configured together. SSH will try the key first.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.tertiary)
+                    }
                 }
 
                 Section {
@@ -302,6 +372,9 @@ struct HostEditorView: View {
             footer
         }
         .frame(width: 500, height: 600)
+        .popover(isPresented: $showingIconPicker) {
+            HostIconPicker(selectedIcon: $selectedIcon)
+        }
         .sheet(isPresented: $showingIdentityManager) {
             IdentityListView()
                 .frame(width: 600, height: 500)
@@ -486,6 +559,10 @@ struct HostEditorView: View {
         proxyJump = host.proxyJump ?? ""
         extraOptions = host.extraOptions ?? ""
         selectedIdentityId = host.identityId
+        selectedIcon = host.iconName
+
+        // Check Keychain for existing password
+        hasExistingPassword = KeychainManager.shared.getPassword(for: host) != nil
     }
 
     private func save() {
@@ -510,11 +587,17 @@ struct HostEditorView: View {
             proxyJump: proxyJump.isEmpty ? nil : proxyJump.trimmingCharacters(in: .whitespaces),
             identityId: selectedIdentityId,
             extraOptions: extraOptions.isEmpty ? nil : extraOptions.trimmingCharacters(in: .whitespaces),
+            iconName: selectedIcon,
             createdAt: host?.createdAt ?? Date(),
             updatedAt: Date(),
             lastConnectedAt: host?.lastConnectedAt,
             lastStatus: host?.lastStatus
         )
+
+        // Save password to Keychain if provided
+        if !password.isEmpty {
+            try? KeychainManager.shared.savePassword(password, for: savedHost)
+        }
 
         onSave(savedHost)
         dismiss()

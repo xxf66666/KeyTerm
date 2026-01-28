@@ -99,6 +99,11 @@ final class AppState {
 
         sessions.append(session)
         selectedSessionIndex = sessions.count - 1
+
+        // Start connection (moved from SwiftTermView.makeNSView to avoid
+        // reconnecting when SwiftUI recreates the view)
+        session.connect()
+
         return session
     }
 
@@ -320,4 +325,5 @@ enum SidebarSection: Hashable {
     case recent
     case group(UUID)
     case allHosts
+    case keys
 }
