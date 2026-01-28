@@ -380,7 +380,7 @@ struct TerminalContainerView: View {
                 ZStack {
                     ForEach(appState.sessions) { session in
                         let isSelected = appState.currentSession?.id == session.id
-                        TerminalSessionView(session: session)
+                        TerminalSessionView(session: session, isFocused: isSelected)
                             .opacity(isSelected ? 1 : 0)
                             .allowsHitTesting(isSelected)
                     }
@@ -393,6 +393,7 @@ struct TerminalContainerView: View {
 // MARK: - Terminal Session View
 struct TerminalSessionView: View {
     let session: SSHSession
+    var isFocused: Bool = true
     @State private var appState = AppState.shared
 
     var body: some View {
@@ -402,7 +403,8 @@ struct TerminalSessionView: View {
                 SwiftTermView(
                     session: session,
                     theme: appState.selectedTheme,
-                    font: appState.terminalFont
+                    font: appState.terminalFont,
+                    isFocused: isFocused
                 )
 
                 if session.connectionLog.isActive {

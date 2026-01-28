@@ -243,6 +243,9 @@ struct SwiftTermView: NSViewRepresentable {
     /// Terminal font
     var font: NSFont
 
+    /// Whether this terminal should be the focused (first responder)
+    var isFocused: Bool = true
+
     func makeNSView(context: Context) -> TerminalView {
         // Use our subclass
         let terminalView = KeyTermTerminalView(frame: NSRect.zero)
@@ -302,6 +305,14 @@ struct SwiftTermView: NSViewRepresentable {
             nsView.font = font
             coordinator.lastAppliedFontSize = font.pointSize
         }
+
+        // Transfer first responder when this terminal becomes focused
+        if isFocused && !coordinator.lastFocusedState {
+            DispatchQueue.main.async {
+                nsView.window?.makeFirstResponder(nsView)
+            }
+        }
+        coordinator.lastFocusedState = isFocused
     }
 
     static func dismantleNSView(_ nsView: TerminalView, coordinator: Coordinator) {
@@ -319,6 +330,7 @@ struct SwiftTermView: NSViewRepresentable {
         weak var session: SSHSession?
         var lastAppliedThemeId: String?
         var lastAppliedFontSize: CGFloat?
+        var lastFocusedState: Bool = false
 
         func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
             // Guard against invalid sizes (0 or negative values would crash UInt16 conversion)
