@@ -403,18 +403,15 @@ struct TerminalSessionView: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                // Terminal: only shown after first successful connection
-                if hasConnected {
-                    SwiftTermView(
-                        session: session,
-                        theme: appState.selectedTheme,
-                        font: appState.terminalFont,
-                        isFocused: isFocused
-                    )
-                    .transition(.opacity)
-                }
+                // Terminal: always in view tree so it receives all SSH output
+                SwiftTermView(
+                    session: session,
+                    theme: appState.selectedTheme,
+                    font: appState.terminalFont,
+                    isFocused: isFocused && hasConnected
+                )
 
-                // Connection panel: shown until first connection succeeds
+                // Connection panel: covers terminal until first connection succeeds
                 if !hasConnected {
                     ConnectionProgressPanel(session: session)
                         .transition(.opacity)
