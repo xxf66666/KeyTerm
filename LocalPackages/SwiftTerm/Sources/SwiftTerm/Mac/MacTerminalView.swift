@@ -331,6 +331,7 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
     
     open func bufferActivated(source: Terminal) {
         updateScroller ()
+        needsDisplay = true
     }
     
     open func send(source: Terminal, data: ArraySlice<UInt8>) {
