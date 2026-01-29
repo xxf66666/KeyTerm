@@ -20,9 +20,6 @@ final class AppState {
     /// Currently selected session index
     var selectedSessionIndex: Int?
 
-    /// Show command palette
-    var showCommandPalette = false
-
     /// Show password input sheet
     var showPasswordInput = false
 
@@ -324,4 +321,5 @@ enum SidebarSection: Hashable {
     case group(UUID)
     case allHosts
     case keys
+    case snippets
 }

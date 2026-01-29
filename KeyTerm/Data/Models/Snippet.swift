@@ -13,6 +13,7 @@ struct Snippet: Codable, Identifiable, Hashable, Sendable {
     var body: String
     var tags: [String]
     var folder: String?
+    var order: Int
     var createdAt: Date
     var updatedAt: Date
     var lastUsedAt: Date?
@@ -23,6 +24,7 @@ struct Snippet: Codable, Identifiable, Hashable, Sendable {
         body: String,
         tags: [String] = [],
         folder: String? = nil,
+        order: Int = 0,
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
         lastUsedAt: Date? = nil
@@ -32,6 +34,7 @@ struct Snippet: Codable, Identifiable, Hashable, Sendable {
         self.body = body
         self.tags = tags
         self.folder = folder
+        self.order = order
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.lastUsedAt = lastUsedAt

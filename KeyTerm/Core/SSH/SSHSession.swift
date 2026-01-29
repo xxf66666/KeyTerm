@@ -181,6 +181,16 @@ final class SSHSession: Identifiable {
         pty?.write(string)
     }
 
+    /// Send a snippet command to the terminal
+    func sendSnippet(_ snippet: Snippet, appendNewline: Bool = false) {
+        let command = snippet.render(with: host)
+        if appendNewline {
+            write(command + "\n")
+        } else {
+            write(command)
+        }
+    }
+
     /// Send password response
     func sendPassword(_ password: String) {
         guard state == .waitingForPassword else { return }

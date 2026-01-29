@@ -132,6 +132,24 @@ final class AppDatabase: Sendable {
             try db.create(index: "hostTag_order", on: "hostTag", columns: ["order"])
         }
 
+        // M4: Command snippets
+        migrator.registerMigration("v5_snippet") { db in
+            try db.create(table: "snippet") { t in
+                t.column("id", .text).primaryKey()
+                t.column("title", .text).notNull()
+                t.column("body", .text).notNull()
+                t.column("tags", .text).notNull().defaults(to: "[]")
+                t.column("folder", .text)
+                t.column("order", .integer).notNull().defaults(to: 0)
+                t.column("createdAt", .datetime).notNull()
+                t.column("updatedAt", .datetime).notNull()
+                t.column("lastUsedAt", .datetime)
+            }
+
+            try db.create(index: "snippet_folder", on: "snippet", columns: ["folder"])
+            try db.create(index: "snippet_order", on: "snippet", columns: ["order"])
+        }
+
         return migrator
     }
 

@@ -23,10 +23,14 @@ struct ContentView: View {
                 )
         } content: {
             // Content based on sidebar selection
-            if appState.selectedSidebarSection == .keys {
+            switch appState.selectedSidebarSection {
+            case .keys:
                 IdentityListView()
                     .navigationSplitViewColumnWidth(min: 200, ideal: 280)
-            } else {
+            case .snippets:
+                SnippetListView()
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+            default:
                 HostListView(section: appState.selectedSidebarSection)
                     .navigationSplitViewColumnWidth(min: 200, ideal: 280)
             }
@@ -289,6 +293,14 @@ struct SidebarView: View {
                     isSelected: appState.selectedSidebarSection == .keys
                 )
                 .tag(SidebarSection.keys)
+
+                SidebarItem(
+                    icon: "text.snippet",
+                    title: "Snippets",
+                    iconColor: .purple,
+                    isSelected: appState.selectedSidebarSection == .snippets
+                )
+                .tag(SidebarSection.snippets)
             } header: {
                 Text("Management")
                     .font(.system(size: 11, weight: .semibold))
@@ -775,6 +787,7 @@ struct SessionStatusBar: View {
 // MARK: - Session Tab Bar
 struct SessionTabBar: View {
     @State private var appState = AppState.shared
+    @State private var snippets: [Snippet] = []
     var onAddHost: () -> Void
 
     var body: some View {
@@ -799,11 +812,51 @@ struct SessionTabBar: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
             }
-            
+
             Divider()
                 .frame(height: 20)
                 .padding(.vertical, 8)
-            
+
+            // Snippet Menu
+            Menu {
+                if snippets.isEmpty {
+                    Text("No snippets")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(snippets) { snippet in
+                        Button {
+                            sendSnippet(snippet)
+                        } label: {
+                            Label(snippet.title, systemImage: "terminal")
+                        }
+                    }
+
+                    Divider()
+                }
+
+                Button {
+                    appState.selectedSidebarSection = .snippets
+                } label: {
+                    Label("Manage Snippets...", systemImage: "gear")
+                }
+            } label: {
+                Image(systemName: "text.snippet")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .frame(width: 28)
+            .help("Snippets")
+            .onAppear {
+                loadSnippets()
+            }
+
+            Divider()
+                .frame(height: 20)
+                .padding(.vertical, 8)
+
             // Add Tab Button
             Button {
                 onAddHost()
@@ -816,6 +869,9 @@ struct SessionTabBar: View {
             }
             .buttonStyle(.plain)
             .padding(.trailing, 8)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .snippetsDidChange)) { _ in
+            loadSnippets()
         }
         .background(
             Rectangle()
@@ -837,6 +893,21 @@ struct SessionTabBar: View {
                 .foregroundStyle(Color.primary.opacity(0.1)),
             alignment: .bottom
         )
+    }
+
+    private func loadSnippets() {
+        snippets = (try? SnippetRepository.shared.getAll()) ?? []
+    }
+
+    private func sendSnippet(_ snippet: Snippet) {
+        guard let session = appState.currentSession else { return }
+
+        // Mark as used
+        try? SnippetRepository.shared.updateLastUsed(snippet)
+
+        // Render and send
+        let command = snippet.render(with: session.host)
+        session.write(command)
     }
 }
 

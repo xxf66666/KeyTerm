@@ -327,6 +327,8 @@ struct HostListView: View {
             return "All Hosts"
         case .keys:
             return "SSH Keys"
+        case .snippets:
+            return "Snippets"
         }
     }
 
@@ -434,6 +436,8 @@ struct HostListView: View {
             case .allHosts:
                 allHosts = try HostRepository.shared.getAll()
             case .keys:
+                allHosts = []
+            case .snippets:
                 allHosts = []
             }
         } catch {
