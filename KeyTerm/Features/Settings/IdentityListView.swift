@@ -9,11 +9,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct IdentityListView: View {
+    @State private var appState = AppState.shared
     @State private var identities: [Identity] = []
     @State private var showingFilePicker = false
     @State private var showingDeleteAlert = false
     @State private var identityToDelete: Identity?
-    @State private var selectedIdentity: Identity?
     @State private var errorMessage: String?
 
     var body: some View {
@@ -27,13 +27,23 @@ struct IdentityListView: View {
             if identities.isEmpty {
                 emptyState
             } else {
-                List(selection: $selectedIdentity) {
+                List(selection: Binding(
+                    get: {
+                        identities.first { $0.id == appState.selectedIdentityId }
+                    },
+                    set: { identity in
+                        appState.selectedIdentityId = identity?.id
+                    }
+                )) {
                     ForEach(identities) { identity in
-                        IdentityRowView(identity: identity)
-                            .tag(identity)
-                            .contextMenu {
-                                identityContextMenu(for: identity)
-                            }
+                        IdentityRowView(
+                            identity: identity,
+                            isSelected: identity.id == appState.selectedIdentityId
+                        )
+                        .tag(identity)
+                        .contextMenu {
+                            identityContextMenu(for: identity)
+                        }
                     }
                 }
                 .listStyle(.inset)
@@ -64,6 +74,9 @@ struct IdentityListView: View {
             }
         }
         .onAppear {
+            loadIdentities()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .identitiesDidChange)) { _ in
             loadIdentities()
         }
     }
@@ -189,6 +202,11 @@ struct IdentityListView: View {
     private func loadIdentities() {
         do {
             identities = try IdentityRepository.shared.getAll()
+            // Clear selection if the selected identity no longer exists
+            if let selectedId = appState.selectedIdentityId,
+               !identities.contains(where: { $0.id == selectedId }) {
+                appState.selectedIdentityId = nil
+            }
         } catch {
             errorMessage = "Failed to load identities: \(error.localizedDescription)"
         }
@@ -228,8 +246,9 @@ struct IdentityListView: View {
                 // Save
                 try IdentityRepository.shared.save(identity)
 
-                // Reload
+                // Reload and select the new identity
                 loadIdentities()
+                appState.selectedIdentityId = identityId
 
             } catch {
                 errorMessage = "Failed to add identity: \(error.localizedDescription)"
@@ -244,12 +263,16 @@ struct IdentityListView: View {
 
     private func deleteIdentity(_ identity: Identity) {
         do {
-            // Check if identity is in use
-            let isUsed = try IdentityRepository.shared.isReferenced(identity)
+            // Unlink from all hosts first
+            let linkedHosts = try HostRepository.shared.getByIdentity(identityId: identity.id)
+            for var host in linkedHosts {
+                host.identityId = nil
+                try HostRepository.shared.save(host)
+            }
 
-            if isUsed {
-                errorMessage = "Cannot delete identity: it is being used by one or more hosts"
-                return
+            // Clear selection if deleting selected identity
+            if appState.selectedIdentityId == identity.id {
+                appState.selectedIdentityId = nil
             }
 
             // Delete
@@ -264,7 +287,6 @@ struct IdentityListView: View {
     }
 
     private func revalidateKeyfile(_ identity: Identity) {
-        // For now, just show if valid or not
         let isValid = IdentityRepository.shared.validateKeyfile(for: identity)
 
         if isValid {
@@ -279,6 +301,7 @@ struct IdentityListView: View {
 
 struct IdentityRowView: View {
     let identity: Identity
+    var isSelected: Bool = false
     @State private var isHovering = false
 
     var body: some View {
@@ -324,6 +347,11 @@ struct IdentityRowView: View {
             if identity.type == .keyfile {
                 validationBadge
             }
+
+            // Chevron indicator
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(isSelected ? Color.cyan : Color.gray.opacity(0.4))
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 12)
@@ -385,6 +413,12 @@ struct IdentityRowView: View {
             }
         }
     }
+}
+
+// MARK: - Notification Names
+
+extension Notification.Name {
+    static let identitiesDidChange = Notification.Name("identitiesDidChange")
 }
 
 #Preview {

@@ -225,6 +225,17 @@ final class HostRepository: Sendable {
         }
     }
 
+    /// Get hosts using a specific identity
+    func getByIdentity(identityId: UUID) throws -> [Host] {
+        try database.read { db in
+            try HostRecord
+                .filter(Column("identityId") == identityId.uuidString)
+                .order(Column("alias").collating(.localizedCaseInsensitiveCompare))
+                .fetchAll(db)
+                .map { $0.toHost() }
+        }
+    }
+
     /// Get host count
     func count() throws -> Int {
         try database.read { db in

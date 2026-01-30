@@ -8,10 +8,8 @@
 import SwiftUI
 
 struct SnippetListView: View {
+    @State private var appState = AppState.shared
     @State private var snippets: [Snippet] = []
-    @State private var showingEditor = false
-    @State private var selectedSnippet: Snippet?
-    @State private var snippetToEdit: Snippet?
     @State private var showingDeleteAlert = false
     @State private var snippetToDelete: Snippet?
     @State private var errorMessage: String?
@@ -28,23 +26,26 @@ struct SnippetListView: View {
             if snippets.isEmpty && searchText.isEmpty {
                 emptyState
             } else {
-                List(selection: $selectedSnippet) {
+                List(selection: Binding(
+                    get: {
+                        snippets.first { $0.id == appState.selectedSnippetId }
+                    },
+                    set: { snippet in
+                        appState.selectedSnippetId = snippet?.id
+                    }
+                )) {
                     ForEach(filteredSnippets) { snippet in
-                        SnippetRowView(snippet: snippet)
-                            .tag(snippet)
-                            .contextMenu {
-                                snippetContextMenu(for: snippet)
-                            }
+                        SnippetRowView(
+                            snippet: snippet,
+                            isSelected: snippet.id == appState.selectedSnippetId
+                        )
+                        .tag(snippet)
+                        .contextMenu {
+                            snippetContextMenu(for: snippet)
+                        }
                     }
                 }
                 .listStyle(.inset)
-            }
-        }
-        .sheet(isPresented: $showingEditor) {
-            SnippetEditorView(snippet: snippetToEdit) { savedSnippet in
-                if let snippet = savedSnippet {
-                    saveSnippet(snippet)
-                }
             }
         }
         .alert("Delete Snippet", isPresented: $showingDeleteAlert, presenting: snippetToDelete) { snippet in
@@ -67,6 +68,9 @@ struct SnippetListView: View {
         .onAppear {
             loadSnippets()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .snippetsDidChange)) { _ in
+            loadSnippets()
+        }
     }
 
     // MARK: - Views
@@ -74,7 +78,7 @@ struct SnippetListView: View {
     private var header: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                Image(systemName: "text.snippet")
+                Image(systemName: "apple.terminal")
                     .font(.system(size: 20))
                     .foregroundStyle(
                         LinearGradient(
@@ -90,8 +94,7 @@ struct SnippetListView: View {
                 Spacer()
 
                 Button {
-                    snippetToEdit = nil
-                    showingEditor = true
+                    createNewSnippet()
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "plus.circle.fill")
@@ -153,7 +156,7 @@ struct SnippetListView: View {
                     .stroke(Color.purple.opacity(0.2), lineWidth: 2)
                     .frame(width: 80, height: 80)
 
-                Image(systemName: "text.snippet")
+                Image(systemName: "apple.terminal")
                     .font(.system(size: 40, weight: .light))
                     .foregroundStyle(
                         LinearGradient(
@@ -174,8 +177,7 @@ struct SnippetListView: View {
             }
 
             Button {
-                snippetToEdit = nil
-                showingEditor = true
+                createNewSnippet()
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "plus.circle.fill")
@@ -206,13 +208,6 @@ struct SnippetListView: View {
         }
 
         Divider()
-
-        Button {
-            snippetToEdit = snippet
-            showingEditor = true
-        } label: {
-            Label("Edit", systemImage: "pencil")
-        }
 
         Button {
             duplicateSnippet(snippet)
@@ -249,23 +244,36 @@ struct SnippetListView: View {
     private func loadSnippets() {
         do {
             snippets = try SnippetRepository.shared.getAll()
+            // Clear selection if snippet no longer exists
+            if let selectedId = appState.selectedSnippetId,
+               !snippets.contains(where: { $0.id == selectedId }) {
+                appState.selectedSnippetId = nil
+            }
         } catch {
             errorMessage = "Failed to load snippets: \(error.localizedDescription)"
         }
     }
 
-    private func saveSnippet(_ snippet: Snippet) {
+    private func createNewSnippet() {
+        let newSnippet = Snippet(
+            title: "New Snippet",
+            body: ""
+        )
         do {
-            try SnippetRepository.shared.save(snippet)
+            try SnippetRepository.shared.save(newSnippet)
             loadSnippets()
+            appState.selectedSnippetId = newSnippet.id
             NotificationCenter.default.post(name: .snippetsDidChange, object: nil)
         } catch {
-            errorMessage = "Failed to save snippet: \(error.localizedDescription)"
+            errorMessage = "Failed to create snippet: \(error.localizedDescription)"
         }
     }
 
     private func deleteSnippet(_ snippet: Snippet) {
         do {
+            if appState.selectedSnippetId == snippet.id {
+                appState.selectedSnippetId = nil
+            }
             try SnippetRepository.shared.delete(snippet)
             loadSnippets()
             NotificationCenter.default.post(name: .snippetsDidChange, object: nil)
@@ -285,6 +293,7 @@ struct SnippetListView: View {
         do {
             try SnippetRepository.shared.save(copy)
             loadSnippets()
+            appState.selectedSnippetId = copy.id
             NotificationCenter.default.post(name: .snippetsDidChange, object: nil)
         } catch {
             errorMessage = "Failed to duplicate snippet: \(error.localizedDescription)"
@@ -292,19 +301,12 @@ struct SnippetListView: View {
     }
 
     private func sendSnippetToTerminal(_ snippet: Snippet) {
-        let appState = AppState.shared
         guard let session = appState.currentSession else {
             errorMessage = "No active terminal session"
             return
         }
-
-        // Mark as used
         try? SnippetRepository.shared.updateLastUsed(snippet)
-
-        // Get current host for variable rendering
         let renderedCommand = snippet.render(with: session.host)
-
-        // Send to terminal
         session.write(renderedCommand)
     }
 }
@@ -313,6 +315,7 @@ struct SnippetListView: View {
 
 struct SnippetRowView: View {
     let snippet: Snippet
+    var isSelected: Bool = false
     @State private var isHovering = false
 
     var body: some View {
@@ -364,16 +367,10 @@ struct SnippetRowView: View {
                 }
             }
 
-            // Folder indicator
-            if let folder = snippet.folder {
-                HStack(spacing: 4) {
-                    Image(systemName: "folder")
-                        .font(.system(size: 10))
-                    Text(folder)
-                        .font(.system(size: 10))
-                }
-                .foregroundStyle(.tertiary)
-            }
+            // Chevron indicator
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(isSelected ? Color.purple : Color.gray.opacity(0.4))
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 12)

@@ -13,6 +13,11 @@ struct ContentView: View {
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var showHostEditor = false
 
+    /// Whether to show a detail overlay (keys or snippets) instead of terminal
+    private var showDetailOverlay: Bool {
+        appState.selectedSidebarSection == .keys || appState.selectedSidebarSection == .snippets
+    }
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             // Sidebar
@@ -35,8 +40,45 @@ struct ContentView: View {
                     .navigationSplitViewColumnWidth(min: 200, ideal: 280)
             }
         } detail: {
-            // Terminal
-            TerminalContainerView(onAddHost: { showHostEditor = true })
+            // Detail: show key/snippet detail when in management mode, otherwise terminal
+            ZStack {
+                TerminalContainerView(onAddHost: { showHostEditor = true })
+                    .opacity(showDetailOverlay ? 0 : 1)
+                    .allowsHitTesting(!showDetailOverlay)
+
+                if appState.selectedSidebarSection == .keys {
+                    if let identityId = appState.selectedIdentityId {
+                        IdentityDetailView(
+                            identityId: identityId,
+                            onDelete: {
+                                appState.selectedIdentityId = nil
+                                NotificationCenter.default.post(name: .identitiesDidChange, object: nil)
+                            }
+                        )
+                        .transition(.opacity)
+                    } else {
+                        IdentityEmptyDetailView()
+                    }
+                }
+
+                if appState.selectedSidebarSection == .snippets {
+                    if let snippetId = appState.selectedSnippetId {
+                        SnippetDetailView(
+                            snippetId: snippetId,
+                            onDelete: {
+                                appState.selectedSnippetId = nil
+                                NotificationCenter.default.post(name: .snippetsDidChange, object: nil)
+                            }
+                        )
+                        .transition(.opacity)
+                    } else {
+                        SnippetEmptyDetailView()
+                    }
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: appState.selectedSidebarSection)
+            .animation(.easeInOut(duration: 0.2), value: appState.selectedIdentityId)
+            .animation(.easeInOut(duration: 0.2), value: appState.selectedSnippetId)
         }
         .navigationTitle("")
         .toolbar {
@@ -295,7 +337,7 @@ struct SidebarView: View {
                 .tag(SidebarSection.keys)
 
                 SidebarItem(
-                    icon: "text.snippet",
+                    icon: "apple.terminal",
                     title: "Snippets",
                     iconColor: .purple,
                     isSelected: appState.selectedSidebarSection == .snippets
@@ -840,15 +882,34 @@ struct SessionTabBar: View {
                     Label("Manage Snippets...", systemImage: "gear")
                 }
             } label: {
-                Image(systemName: "text.snippet")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
+                HStack(spacing: 5) {
+                    Image(systemName: "apple.terminal")
+                        .font(.system(size: 11, weight: .medium))
+                    Text("Snippets")
+                        .font(.system(size: 11, weight: .medium))
+                    if !snippets.isEmpty {
+                        Text("\(snippets.count)")
+                            .font(.system(size: 9, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(
+                                Capsule().fill(Color.purple.opacity(0.8))
+                            )
+                    }
+                }
+                .foregroundStyle(.purple)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(Color.purple.opacity(0.08))
+                )
+                .contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)
-            .frame(width: 28)
-            .help("Snippets")
+            .fixedSize()
+            .help("Send snippets to terminal")
             .onAppear {
                 loadSnippets()
             }

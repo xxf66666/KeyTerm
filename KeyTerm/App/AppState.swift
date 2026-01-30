@@ -47,6 +47,12 @@ final class AppState {
     /// Currently selected sidebar section
     var selectedSidebarSection: SidebarSection = .allHosts
 
+    /// Currently selected identity ID (for detail view)
+    var selectedIdentityId: UUID?
+
+    /// Currently selected snippet ID (for detail view)
+    var selectedSnippetId: UUID?
+
     // MARK: - Terminal Appearance
 
     /// Selected terminal theme ID (persisted to UserDefaults)
