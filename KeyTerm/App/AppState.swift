@@ -53,6 +53,15 @@ final class AppState {
     /// Currently selected snippet ID (for detail view)
     var selectedSnippetId: UUID?
 
+    /// Currently selected recording ID (for detail view)
+    var selectedRecordingId: UUID?
+
+    /// SFTP sessions
+    var sftpSessions: [SFTPController] = []
+
+    /// Currently selected SFTP session index
+    var selectedSFTPSessionIndex: Int?
+
     // MARK: - Terminal Appearance
 
     /// Selected terminal theme ID (persisted to UserDefaults)
@@ -328,4 +337,42 @@ enum SidebarSection: Hashable {
     case allHosts
     case keys
     case snippets
+    case recordings
+    case sftp
+}
+
+// MARK: - SFTP Session Management
+extension AppState {
+    /// Create a new SFTP session for a host
+    func createSFTPSession(for host: Host) -> SFTPController {
+        let controller = SFTPController(host: host)
+        sftpSessions.append(controller)
+        selectedSFTPSessionIndex = sftpSessions.count - 1
+        selectedSidebarSection = .sftp
+        controller.connect()
+        return controller
+    }
+
+    /// Remove an SFTP session
+    func removeSFTPSession(at index: Int) {
+        guard sftpSessions.indices.contains(index) else { return }
+        let session = sftpSessions[index]
+        session.disconnect()
+        sftpSessions.remove(at: index)
+
+        if let selected = selectedSFTPSessionIndex {
+            if selected >= sftpSessions.count {
+                selectedSFTPSessionIndex = sftpSessions.isEmpty ? nil : sftpSessions.count - 1
+            }
+        }
+    }
+
+    /// Current SFTP session
+    var currentSFTPSession: SFTPController? {
+        guard let index = selectedSFTPSessionIndex,
+              sftpSessions.indices.contains(index) else {
+            return nil
+        }
+        return sftpSessions[index]
+    }
 }

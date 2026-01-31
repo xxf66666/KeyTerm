@@ -40,4 +40,18 @@ enum Constants {
         static let minFontSize: CGFloat = 10
         static let maxFontSize: CGFloat = 24
     }
+
+    /// Recording
+    enum Recording {
+        static let bufferSize = 4096
+        static let flushInterval: TimeInterval = 0.2
+        static let fileExtension = "cast"
+    }
+
+    /// SFTP
+    enum SFTP {
+        static let sftpPath = "/usr/bin/sftp"
+        static let defaultTimeout: TimeInterval = 30
+        static let promptSuffix = "sftp>"
+    }
 }

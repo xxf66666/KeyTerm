@@ -329,6 +329,10 @@ struct HostListView: View {
             return "SSH Keys"
         case .snippets:
             return "Snippets"
+        case .recordings:
+            return "Recordings"
+        case .sftp:
+            return "SFTP"
         }
     }
 
@@ -438,6 +442,10 @@ struct HostListView: View {
             case .keys:
                 allHosts = []
             case .snippets:
+                allHosts = []
+            case .recordings:
+                allHosts = []
+            case .sftp:
                 allHosts = []
             }
         } catch {

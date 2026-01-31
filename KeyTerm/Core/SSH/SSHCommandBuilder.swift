@@ -127,6 +127,46 @@ struct SSHCommandBuilder {
         return args
     }
 
+    /// The SFTP executable path
+    static let sftpPath = "/usr/bin/sftp"
+
+    /// Build SFTP command arguments for a host
+    /// Note: SFTP uses -P (uppercase) for port, unlike SSH's -p
+    static func buildSFTPArguments(for host: Host, identity: Identity? = nil) -> [String] {
+        var args: [String] = []
+
+        // Identity file
+        if let identity = identity, identity.type == .keyfile {
+            do {
+                let path = try IdentityRepository.shared.resolvePath(for: identity)
+                if let url = path {
+                    args.append("-i")
+                    args.append(url.path)
+                }
+            } catch {
+                print("Failed to resolve identity path: \(error)")
+            }
+        }
+
+        // Port (uppercase -P for sftp)
+        if host.port != 22 {
+            args.append("-P")
+            args.append(String(host.port))
+        }
+
+        // ProxyJump
+        if let proxyJump = host.proxyJump, !proxyJump.isEmpty {
+            args.append("-J")
+            args.append(proxyJump)
+        }
+
+        // User@Host
+        let userPart = host.user.map { "\($0)@" } ?? ""
+        args.append("\(userPart)\(host.hostname)")
+
+        return args
+    }
+
     /// Generate a copyable SSH command string
     /// - Parameter host: The host
     /// - Returns: Full SSH command string

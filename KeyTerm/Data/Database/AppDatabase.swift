@@ -150,6 +150,51 @@ final class AppDatabase: Sendable {
             try db.create(index: "snippet_order", on: "snippet", columns: ["order"])
         }
 
+        // M6: Session recordings
+        migrator.registerMigration("v6_session_recording") { db in
+            try db.create(table: "sessionRecording") { t in
+                t.column("id", .text).primaryKey()
+                t.column("hostId", .text)
+                t.column("hostAlias", .text).notNull()
+                t.column("hostname", .text).notNull()
+                t.column("title", .text).notNull().defaults(to: "")
+                t.column("filePath", .text).notNull()
+                t.column("fileSize", .integer).notNull().defaults(to: 0)
+                t.column("duration", .double).notNull().defaults(to: 0)
+                t.column("terminalCols", .integer).notNull().defaults(to: 80)
+                t.column("terminalRows", .integer).notNull().defaults(to: 24)
+                t.column("isAutoRecorded", .boolean).notNull().defaults(to: false)
+                t.column("createdAt", .datetime).notNull()
+                t.column("updatedAt", .datetime).notNull()
+            }
+
+            try db.create(index: "sessionRecording_hostId", on: "sessionRecording", columns: ["hostId"])
+            try db.create(index: "sessionRecording_createdAt", on: "sessionRecording", columns: ["createdAt"])
+        }
+
+        // M7: SFTP transfer history
+        migrator.registerMigration("v7_sftp_transfer") { db in
+            try db.create(table: "sftpTransfer") { t in
+                t.column("id", .text).primaryKey()
+                t.column("hostId", .text)
+                t.column("hostAlias", .text).notNull()
+                t.column("direction", .text).notNull()
+                t.column("localPath", .text).notNull()
+                t.column("remotePath", .text).notNull()
+                t.column("fileName", .text).notNull()
+                t.column("fileSize", .integer).notNull().defaults(to: 0)
+                t.column("bytesTransferred", .integer).notNull().defaults(to: 0)
+                t.column("status", .text).notNull()
+                t.column("errorMessage", .text)
+                t.column("createdAt", .datetime).notNull()
+                t.column("completedAt", .datetime)
+            }
+
+            try db.create(index: "sftpTransfer_hostId", on: "sftpTransfer", columns: ["hostId"])
+            try db.create(index: "sftpTransfer_status", on: "sftpTransfer", columns: ["status"])
+            try db.create(index: "sftpTransfer_createdAt", on: "sftpTransfer", columns: ["createdAt"])
+        }
+
         return migrator
     }
 

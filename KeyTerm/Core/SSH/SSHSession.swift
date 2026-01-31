@@ -95,6 +95,14 @@ final class SSHSession: Identifiable {
     /// Whether password is being remembered
     var rememberCredential = false
 
+    /// Session recorder (nil when not recording)
+    private(set) var recorder: SessionRecorder?
+
+    /// Whether currently recording
+    var isRecording: Bool {
+        recorder?.isRecording ?? false
+    }
+
     init(host: Host) {
         self.host = host
         self.title = host.displayName
@@ -153,6 +161,12 @@ final class SSHSession: Identifiable {
     func disconnect() {
         guard state != .disconnected else { return }
 
+        // Stop auto-recording before disconnect
+        if isRecording {
+            _ = stopRecording()
+            NotificationCenter.default.post(name: .recordingsDidChange, object: nil)
+        }
+
         state = .disconnecting
         onStateChange?(state)
 
@@ -173,11 +187,15 @@ final class SSHSession: Identifiable {
 
     /// Write data to the terminal
     func write(_ data: Data) {
+        recorder?.recordInput(data)
         pty?.write(data)
     }
 
     /// Write string to the terminal
     func write(_ string: String) {
+        if let data = string.data(using: .utf8) {
+            recorder?.recordInput(data)
+        }
         pty?.write(string)
     }
 
@@ -244,7 +262,59 @@ final class SSHSession: Identifiable {
 
     /// Resize terminal
     func resize(cols: UInt16, rows: UInt16) {
+        recorder?.recordResize(cols: Int(cols), rows: Int(rows))
         pty?.setTerminalSize(cols: cols, rows: rows)
+    }
+
+    // MARK: - Recording
+
+    /// Start recording the session
+    func startRecording() {
+        guard recorder == nil else { return }
+        let recordingId = UUID()
+        let filePath = SessionRecordingRepository.newRecordingPath(id: recordingId)
+        let cols = Int(pty?.terminalSize.cols ?? 80)
+        let rows = Int(pty?.terminalSize.rows ?? 24)
+
+        let rec = SessionRecorder(
+            recordingId: recordingId,
+            filePath: filePath,
+            cols: cols,
+            rows: rows,
+            hostTitle: host.connectionString
+        )
+        recorder = rec
+        rec.start()
+
+        // Save metadata to database
+        let recording = SessionRecording(
+            id: recordingId,
+            hostId: host.id,
+            hostAlias: host.displayName,
+            hostname: host.hostname,
+            title: "",
+            filePath: filePath,
+            terminalCols: cols,
+            terminalRows: rows
+        )
+        try? SessionRecordingRepository.shared.save(recording)
+    }
+
+    /// Stop recording the session
+    func stopRecording() -> SessionRecording? {
+        guard let rec = recorder else { return nil }
+        let stats = rec.stop()
+        recorder = nil
+
+        // Update metadata with duration and file size
+        let filePath = rec.filePath
+        guard var recording = try? SessionRecordingRepository.shared.getAll().first(where: { $0.filePath == filePath }) else {
+            return nil
+        }
+        recording.duration = stats.duration
+        recording.fileSize = stats.fileSize
+        try? SessionRecordingRepository.shared.save(recording)
+        return recording
     }
 
     // MARK: - Private
@@ -260,6 +330,9 @@ final class SSHSession: Identifiable {
         // Forward to terminal view directly (low latency critical path)
         // Note: We're already on MainActor, so this is synchronous
         onOutput?(data)
+
+        // Record output if recording
+        recorder?.recordOutput(data)
 
         // Track bytes to detect successful connection
         if state == .connecting {
@@ -283,6 +356,8 @@ final class SSHSession: Identifiable {
                         self.state = .connected
                         self.onStateChange?(self.state)
                         self.connectionLog.markConnected()
+                        // Auto-start recording on successful connection
+                        self.startRecording()
                     }
                 }
             }
@@ -366,6 +441,12 @@ final class SSHSession: Identifiable {
     }
 
     private func handleProcessExit(_ exitCode: Int32) {
+        // Stop auto-recording on process exit
+        if isRecording {
+            _ = stopRecording()
+            NotificationCenter.default.post(name: .recordingsDidChange, object: nil)
+        }
+
         if case .disconnecting = state {
             // Expected exit during disconnect
             state = .disconnected

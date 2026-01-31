@@ -13,9 +13,14 @@ struct ContentView: View {
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var showHostEditor = false
 
-    /// Whether to show a detail overlay (keys or snippets) instead of terminal
+    /// Whether to show a detail overlay (keys, snippets, recordings, sftp) instead of terminal
     private var showDetailOverlay: Bool {
-        appState.selectedSidebarSection == .keys || appState.selectedSidebarSection == .snippets
+        switch appState.selectedSidebarSection {
+        case .keys, .snippets, .recordings, .sftp:
+            return true
+        default:
+            return false
+        }
     }
 
     var body: some View {
@@ -34,6 +39,12 @@ struct ContentView: View {
                     .navigationSplitViewColumnWidth(min: 200, ideal: 280)
             case .snippets:
                 SnippetListView()
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+            case .recordings:
+                RecordingListView()
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+            case .sftp:
+                SFTPListView()
                     .navigationSplitViewColumnWidth(min: 200, ideal: 280)
             default:
                 HostListView(section: appState.selectedSidebarSection)
@@ -75,10 +86,30 @@ struct ContentView: View {
                         SnippetEmptyDetailView()
                     }
                 }
+
+                if appState.selectedSidebarSection == .recordings {
+                    if let recordingId = appState.selectedRecordingId {
+                        RecordingDetailView(
+                            recordingId: recordingId,
+                            onDelete: {
+                                appState.selectedRecordingId = nil
+                                NotificationCenter.default.post(name: .recordingsDidChange, object: nil)
+                            }
+                        )
+                        .transition(.opacity)
+                    } else {
+                        RecordingEmptyDetailView()
+                    }
+                }
+
+                if appState.selectedSidebarSection == .sftp {
+                    SFTPSessionView()
+                }
             }
             .animation(.easeInOut(duration: 0.2), value: appState.selectedSidebarSection)
             .animation(.easeInOut(duration: 0.2), value: appState.selectedIdentityId)
             .animation(.easeInOut(duration: 0.2), value: appState.selectedSnippetId)
+            .animation(.easeInOut(duration: 0.2), value: appState.selectedRecordingId)
         }
         .navigationTitle("")
         .toolbar {
@@ -345,6 +376,30 @@ struct SidebarView: View {
                 .tag(SidebarSection.snippets)
             } header: {
                 Text("Management")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                    .tracking(0.5)
+            }
+
+            Section {
+                SidebarItem(
+                    icon: "waveform",
+                    title: "Recordings",
+                    iconColor: .orange,
+                    isSelected: appState.selectedSidebarSection == .recordings
+                )
+                .tag(SidebarSection.recordings)
+
+                SidebarItem(
+                    icon: "arrow.left.arrow.right",
+                    title: "SFTP",
+                    iconColor: .teal,
+                    isSelected: appState.selectedSidebarSection == .sftp
+                )
+                .tag(SidebarSection.sftp)
+            } header: {
+                Text("Tools")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
@@ -722,6 +777,39 @@ struct SessionStatusBar: View {
             
             Spacer()
             
+            // Recording indicator (auto-recording when connected)
+            if case .connected = session.state, session.isRecording {
+                Button {
+                    _ = session.stopRecording()
+                    NotificationCenter.default.post(name: .recordingsDidChange, object: nil)
+                } label: {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(Color.red)
+                            .frame(width: 8, height: 8)
+                            .overlay(
+                                Circle()
+                                    .fill(Color.red.opacity(0.3))
+                                    .frame(width: 14, height: 14)
+                                    .scaleEffect(1.3)
+                                    .opacity(1)
+                                    .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: session.isRecording)
+                            )
+                        Text("REC")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.red)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule()
+                            .fill(Color.red.opacity(0.15))
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("Recording in progress (auto). Click to stop.")
+            }
+
             // Session info
             if case .connected = session.state {
                 Text("SSH")
@@ -913,6 +1001,32 @@ struct SessionTabBar: View {
             .onAppear {
                 loadSnippets()
             }
+
+            // SFTP button
+            Button {
+                if let session = appState.currentSession {
+                    _ = appState.createSFTPSession(for: session.host)
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 11, weight: .medium))
+                    Text("SFTP")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .foregroundStyle(.teal)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(Color.teal.opacity(0.08))
+                )
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Open SFTP for current host")
+            .disabled(appState.currentSession == nil || !appState.currentSession!.isConnected)
 
             Divider()
                 .frame(height: 20)

@@ -31,7 +31,7 @@ final class PTYController: @unchecked Sendable {
     var onProcessExit: ((Int32) -> Void)?
 
     /// Current terminal size
-    private var terminalSize: (cols: UInt16, rows: UInt16) = (80, 24)
+    private(set) var terminalSize: (cols: UInt16, rows: UInt16) = (80, 24)
 
     /// Pending incomplete UTF-8 bytes from previous read
     private var pendingUTF8Bytes = Data()
