@@ -35,7 +35,7 @@ struct SFTPSessionView: View {
                 Divider()
 
                 // Transfer queue
-                SFTPTransferQueueView(transfers: controller.activeTransfers)
+                transferQueueView(controller)
             } else if case .executing = controller.state {
                 // Still show the browser while commands are executing
                 SFTPBrowserView(controller: controller)
@@ -43,7 +43,7 @@ struct SFTPSessionView: View {
 
                 Divider()
 
-                SFTPTransferQueueView(transfers: controller.activeTransfers)
+                transferQueueView(controller)
             } else if case .transferring = controller.state {
                 // Still show the browser during transfer
                 SFTPBrowserView(controller: controller)
@@ -51,7 +51,7 @@ struct SFTPSessionView: View {
 
                 Divider()
 
-                SFTPTransferQueueView(transfers: controller.activeTransfers)
+                transferQueueView(controller)
             } else if case .failed(let error) = controller.state {
                 sftpErrorState(error, controller: controller)
             } else {
@@ -150,6 +150,25 @@ struct SFTPSessionView: View {
         case .waitingForHostKeyConfirm: return "⚠️  Host key verification"
         case .disconnected: return "○ Disconnected"
         case .failed(let error): return "✗ \(error)"
+        }
+    }
+
+    // MARK: - Actions
+
+    private func transferQueueView(_ controller: SFTPController) -> some View {
+        SFTPTransferQueueView(
+            transfers: controller.activeTransfers,
+            onRetry: { transfer in
+                retryTransfer(transfer, controller: controller)
+            }
+        )
+    }
+
+    private func retryTransfer(_ transfer: SFTPTransfer, controller: SFTPController) {
+        if transfer.direction == .upload {
+            controller.upload(localPath: transfer.localPath, remotePath: transfer.remotePath)
+        } else {
+            controller.download(remotePath: transfer.remotePath, localPath: transfer.localPath)
         }
     }
 

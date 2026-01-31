@@ -7,11 +7,11 @@
 
 import SwiftUI
 
-/// Sidebar list for SFTP sessions and transfer history
+/// Sidebar list for SFTP: shows active sessions and all connectable hosts
 struct SFTPListView: View {
     @State private var appState = AppState.shared
-    @State private var transferHistory: [SFTPTransfer] = []
-    @State private var showHostPicker = false
+    @State private var hosts: [Host] = []
+    @State private var searchText = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -24,21 +24,34 @@ struct SFTPListView: View {
                 sessionsSection
             }
 
-            // Transfer history
-            if !transferHistory.isEmpty {
-                historySection
-            }
+            // Host list
+            hostListSection
 
-            if appState.sftpSessions.isEmpty && transferHistory.isEmpty {
-                emptyState
+            Spacer(minLength: 0)
+        }
+        .onAppear { loadHosts() }
+        .onReceive(NotificationCenter.default.publisher(for: .hostsDidChange)) { _ in
+            loadHosts()
+        }
+    }
+
+    // MARK: - Filtered Hosts
+
+    private var filteredHosts: [Host] {
+        let list: [Host]
+        if searchText.isEmpty {
+            list = hosts
+        } else {
+            let keyword = searchText.lowercased()
+            list = hosts.filter {
+                $0.alias.lowercased().contains(keyword) ||
+                $0.hostname.lowercased().contains(keyword) ||
+                ($0.user?.lowercased().contains(keyword) ?? false)
             }
         }
-        .sheet(isPresented: $showHostPicker) {
-            SFTPHostPickerView { host in
-                _ = appState.createSFTPSession(for: host)
-            }
-        }
-        .onAppear { loadHistory() }
+        // Exclude hosts that already have an active SFTP session
+        let activeHostIds = Set(appState.sftpSessions.map(\.host.id))
+        return list.filter { !activeHostIds.contains($0.id) }
     }
 
     // MARK: - Views
@@ -60,29 +73,38 @@ struct SFTPListView: View {
                     .font(.system(size: 18, weight: .semibold))
 
                 Spacer()
-
-                Button {
-                    showHostPicker = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus.circle.fill")
-                        Text("New Session")
-                            .font(.system(size: 13, weight: .medium))
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                }
-                .buttonStyle(.plain)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.teal)
-                        .shadow(color: Color.teal.opacity(0.3), radius: 6, y: 2)
-                )
             }
+
+            // Search bar
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+
+                TextField("Search hosts...", text: $searchText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color(nsColor: .textBackgroundColor))
+            )
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
         .background(
             Rectangle()
                 .fill(Color(nsColor: .windowBackgroundColor).opacity(0.8))
@@ -96,7 +118,8 @@ struct SFTPListView: View {
                 .foregroundStyle(.tertiary)
                 .tracking(0.5)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
 
             ForEach(Array(appState.sftpSessions.enumerated()), id: \.element.id) { index, session in
                 HStack(spacing: 10) {
@@ -105,10 +128,13 @@ struct SFTPListView: View {
                         .fill(session.state == .ready ? Color.green : Color.orange)
                         .frame(width: 6, height: 6)
 
+                    HostIconView(iconName: session.host.iconName, size: 16)
+                        .foregroundStyle(.teal)
+
                     VStack(alignment: .leading, spacing: 2) {
                         Text(session.host.displayName)
                             .font(.system(size: 13, weight: .medium))
-                        Text(session.host.hostname)
+                        Text(session.host.connectionString)
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(.secondary)
                     }
@@ -133,115 +159,94 @@ struct SFTPListView: View {
             }
 
             Divider()
-                .padding(.top, 8)
+                .padding(.top, 6)
         }
     }
 
-    private var historySection: some View {
+    private var hostListSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("RECENT TRANSFERS")
+            Text("HOSTS")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.tertiary)
                 .tracking(0.5)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
 
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(transferHistory.prefix(20)) { transfer in
-                        HStack(spacing: 8) {
-                            Image(systemName: transfer.directionIcon)
-                                .font(.system(size: 12))
-                                .foregroundStyle(transfer.direction == .upload ? Color.blue : Color.green)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(transfer.fileName)
-                                    .font(.system(size: 12))
-                                    .lineLimit(1)
-                                Text(transfer.hostAlias)
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.tertiary)
-                            }
-
-                            Spacer()
-
-                            statusDot(transfer.status)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 6)
+            if filteredHosts.isEmpty {
+                VStack(spacing: 8) {
+                    if hosts.isEmpty {
+                        Text("No hosts configured")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                        Text("Add hosts from the sidebar first")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.tertiary)
+                    } else {
+                        Text("No matching hosts")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
                     }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(filteredHosts) { host in
+                            hostRow(host)
+
+                            if host.id != filteredHosts.last?.id {
+                                Divider().padding(.leading, 52)
+                            }
+                        }
+                    }
+                    .padding(.bottom, 8)
                 }
             }
         }
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 20) {
-            ZStack {
-                Circle()
-                    .stroke(Color.teal.opacity(0.2), lineWidth: 2)
-                    .frame(width: 80, height: 80)
+    private func hostRow(_ host: Host) -> some View {
+        HStack(spacing: 10) {
+            HostIconView(iconName: host.iconName, size: 18)
+                .foregroundStyle(.teal.opacity(0.8))
+                .frame(width: 28, height: 28)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.teal.opacity(0.08))
+                )
 
-                Image(systemName: "arrow.left.arrow.right")
-                    .font(.system(size: 40, weight: .light))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [Color.teal.opacity(0.6), Color.teal.opacity(0.3)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(host.displayName)
+                    .font(.system(size: 13, weight: .medium))
 
-            VStack(spacing: 6) {
-                Text("No SFTP Sessions")
-                    .font(.system(size: 16, weight: .semibold))
-
-                Text("Transfer files between local and remote servers")
-                    .font(.system(size: 12))
+                Text(host.connectionString)
+                    .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
             }
 
-            Button {
-                showHostPicker = true
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus.circle.fill")
-                    Text("New SFTP Session")
-                        .font(.system(size: 13, weight: .medium))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-            }
-            .buttonStyle(.plain)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.teal)
-                    .shadow(color: Color.teal.opacity(0.3), radius: 6, y: 2)
-            )
-            .padding(.top, 4)
+            Spacer()
+
+            Image(systemName: "arrow.right.circle")
+                .font(.system(size: 14))
+                .foregroundStyle(.teal.opacity(0.4))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func statusDot(_ status: SFTPTransferStatus) -> some View {
-        Circle()
-            .fill(statusColor(status))
-            .frame(width: 6, height: 6)
-    }
-
-    private func statusColor(_ status: SFTPTransferStatus) -> Color {
-        switch status {
-        case .completed: return .green
-        case .failed: return .red
-        case .inProgress: return .teal
-        case .queued: return .secondary
-        case .cancelled: return .orange
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            _ = appState.createSFTPSession(for: host)
         }
     }
 
-    private func loadHistory() {
-        transferHistory = (try? SFTPTransferRepository.shared.getRecent(limit: 20)) ?? []
+    // MARK: - Data
+
+    private func loadHosts() {
+        hosts = (try? HostRepository.shared.getAll()) ?? []
     }
+}
+
+extension Notification.Name {
+    static let hostsDidChange = Notification.Name("hostsDidChange")
 }

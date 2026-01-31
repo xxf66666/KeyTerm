@@ -10,6 +10,13 @@ import SwiftUI
 /// Bottom panel showing active and recent transfers
 struct SFTPTransferQueueView: View {
     let transfers: [SFTPTransfer]
+    var onRetry: ((SFTPTransfer) -> Void)?
+
+    @State private var hiddenIds: Set<UUID> = []
+
+    private var visibleTransfers: [SFTPTransfer] {
+        transfers.filter { !hiddenIds.contains($0.id) }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,7 +30,7 @@ struct SFTPTransferQueueView: View {
 
                 Spacer()
 
-                Text("\(transfers.count)")
+                Text("\(visibleTransfers.count)")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)
@@ -38,7 +45,7 @@ struct SFTPTransferQueueView: View {
 
             Divider()
 
-            if transfers.isEmpty {
+            if visibleTransfers.isEmpty {
                 HStack {
                     Spacer()
                     Text("No active transfers")
@@ -50,10 +57,11 @@ struct SFTPTransferQueueView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(transfers) { transfer in
+                        ForEach(visibleTransfers) { transfer in
                             transferRow(transfer)
+                                .transition(.opacity.combined(with: .move(edge: .trailing)))
 
-                            if transfer.id != transfers.last?.id {
+                            if transfer.id != visibleTransfers.last?.id {
                                 Divider().padding(.leading, 40)
                             }
                         }
@@ -62,6 +70,9 @@ struct SFTPTransferQueueView: View {
             }
         }
         .frame(maxHeight: 200)
+        .onChange(of: transfers) { _, newTransfers in
+            scheduleAutoRemove(newTransfers)
+        }
     }
 
     private func transferRow(_ transfer: SFTPTransfer) -> some View {
@@ -82,9 +93,39 @@ struct SFTPTransferQueueView: View {
                         .tint(.teal)
                         .frame(maxWidth: .infinity)
                 }
+
+                // Error message for failed transfers
+                if transfer.status == .failed, let error = transfer.errorMessage {
+                    Text(error)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.red.opacity(0.8))
+                        .lineLimit(1)
+                }
             }
 
             Spacer()
+
+            // Retry button for failed transfers
+            if transfer.status == .failed {
+                Button {
+                    onRetry?(transfer)
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10))
+                        Text("Retry")
+                            .font(.system(size: 10, weight: .medium))
+                    }
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(Color.orange.opacity(0.1))
+                    )
+                }
+                .buttonStyle(.plain)
+            }
 
             // Status
             statusBadge(transfer.status)
@@ -134,6 +175,18 @@ struct SFTPTransferQueueView: View {
         case .completed: return "Done"
         case .failed: return "Failed"
         case .cancelled: return "Cancelled"
+        }
+    }
+
+    private func scheduleAutoRemove(_ transfers: [SFTPTransfer]) {
+        for transfer in transfers where transfer.status == .completed {
+            guard !hiddenIds.contains(transfer.id) else { continue }
+            let transferId = transfer.id
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                withAnimation(.easeOut(duration: 0.3)) {
+                    _ = hiddenIds.insert(transferId)
+                }
+            }
         }
     }
 }
