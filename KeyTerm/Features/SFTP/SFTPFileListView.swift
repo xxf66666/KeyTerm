@@ -11,12 +11,11 @@ import SwiftUI
 struct SFTPFileListView: View {
     let entries: [SFTPFileEntry]
     let currentPath: String
+    @Binding var selectedEntryId: UUID?
     var onNavigate: ((SFTPFileEntry) -> Void)?
     var onDownload: ((SFTPFileEntry) -> Void)?
     var onDelete: ((SFTPFileEntry) -> Void)?
     var onPathNavigate: ((String) -> Void)?
-
-    @State private var selectedEntryId: UUID?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -100,9 +99,6 @@ struct SFTPFileListView: View {
                                 },
                                 onDownload: {
                                     onDownload?(entry)
-                                },
-                                onDelete: {
-                                    onDelete?(entry)
                                 }
                             )
                             .contextMenu {
@@ -229,7 +225,6 @@ private struct RemoteFileRowView: View {
     var singleClickAction: (() -> Void)?
     var doubleClickAction: (() -> Void)?
     var onDownload: (() -> Void)?
-    var onDelete: (() -> Void)?
 
     @State private var isHovered = false
 
@@ -259,34 +254,18 @@ private struct RemoteFileRowView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if isHovered {
-                if onDownload != nil {
-                    Button {
-                        onDownload?()
-                    } label: {
-                        Image(systemName: "arrow.down.circle.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.green)
-                    }
-                    .buttonStyle(.plain)
-                    .help(isDirectory ? "Download Folder" : "Download")
-                    .transition(.opacity)
+            if isHovered && onDownload != nil {
+                Button {
+                    onDownload?()
+                } label: {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .font(.system(size: 14))
+                        .foregroundStyle(.green)
                 }
-
-                if onDelete != nil {
-                    Button {
-                        onDelete?()
-                    } label: {
-                        Image(systemName: "trash.circle.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.red.opacity(0.8))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Delete")
-                    .transition(.opacity)
-                }
-
-                Spacer().frame(width: 6)
+                .buttonStyle(.plain)
+                .help(isDirectory ? "Download Folder" : "Download")
+                .transition(.opacity)
+                .padding(.trailing, 6)
             }
 
             Text(size)

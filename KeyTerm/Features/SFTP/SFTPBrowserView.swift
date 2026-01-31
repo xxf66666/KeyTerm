@@ -15,6 +15,9 @@ struct SFTPBrowserView: View {
     @State private var showNewFolderAlert = false
     @State private var newFolderName = ""
     @State private var selectedLocalId: UUID?
+    @State private var selectedRemoteId: UUID?
+    @State private var entryToDelete: SFTPFileEntry?
+    @State private var showDeleteConfirm = false
 
     var body: some View {
         HSplitView {
@@ -43,6 +46,23 @@ struct SFTPBrowserView: View {
             }
         } message: {
             Text("Enter a name for the new folder")
+        }
+        .alert("Confirm Delete", isPresented: $showDeleteConfirm) {
+            Button("Delete", role: .destructive) {
+                if let entry = entryToDelete {
+                    let path = controller.joinPath(controller.currentPath, entry.name)
+                    controller.remove(path, isDirectory: entry.isDirectory)
+                    selectedRemoteId = nil
+                }
+                entryToDelete = nil
+            }
+            Button("Cancel", role: .cancel) {
+                entryToDelete = nil
+            }
+        } message: {
+            if let entry = entryToDelete {
+                Text("Are you sure you want to delete \"\(entry.name)\"?")
+            }
         }
     }
 
@@ -224,6 +244,30 @@ struct SFTPBrowserView: View {
                 .help("Create new folder in current remote directory")
 
                 Button {
+                    if let entry = selectedRemoteEntry {
+                        entryToDelete = entry
+                        showDeleteConfirm = true
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 10))
+                        Text("Delete")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .foregroundStyle(selectedRemoteId != nil ? .red : .secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(selectedRemoteId != nil ? Color.red.opacity(0.1) : Color.clear)
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("Delete selected item")
+                .disabled(selectedRemoteId == nil)
+
+                Button {
                     let parent = (controller.currentPath as NSString).deletingLastPathComponent
                     controller.changeDirectory(parent)
                 } label: {
@@ -254,6 +298,7 @@ struct SFTPBrowserView: View {
             SFTPFileListView(
                 entries: controller.entries,
                 currentPath: controller.currentPath,
+                selectedEntryId: $selectedRemoteId,
                 onNavigate: { entry in
                     if entry.name == ".." {
                         let parent = (controller.currentPath as NSString).deletingLastPathComponent
@@ -270,8 +315,8 @@ struct SFTPBrowserView: View {
                     }
                 },
                 onDelete: { entry in
-                    let path = controller.joinPath(controller.currentPath, entry.name)
-                    controller.remove(path, isDirectory: entry.isDirectory)
+                    entryToDelete = entry
+                    showDeleteConfirm = true
                 },
                 onPathNavigate: { path in
                     controller.changeDirectory(path)
@@ -334,6 +379,11 @@ struct SFTPBrowserView: View {
     }
 
     // MARK: - Helpers
+
+    private var selectedRemoteEntry: SFTPFileEntry? {
+        guard let id = selectedRemoteId else { return nil }
+        return controller.entries.first { $0.id == id }
+    }
 
     private func refreshLocal() {
         localEntries = LocalFileBrowserHelper.listDirectory(localPath)
