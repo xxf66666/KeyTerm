@@ -37,6 +37,26 @@ struct LocalFileBrowserHelper {
         return panel.url
     }
 
+    /// Show open panel to select a file or directory for upload
+    @MainActor
+    static func selectItemForUpload() -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.message = "Select a file or folder to upload"
+
+        guard panel.runModal() == .OK else { return nil }
+        return panel.url
+    }
+
+    /// Check if a URL points to a directory
+    static func isDirectory(_ url: URL) -> Bool {
+        var isDir: ObjCBool = false
+        FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+        return isDir.boolValue
+    }
+
     /// List contents of a local directory
     static func listDirectory(_ url: URL) -> [LocalFileEntry] {
         guard let contents = try? FileManager.default.contentsOfDirectory(

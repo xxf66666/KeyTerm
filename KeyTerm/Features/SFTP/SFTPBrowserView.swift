@@ -12,6 +12,9 @@ struct SFTPBrowserView: View {
     let controller: SFTPController
     @State private var localPath: URL = FileManager.default.homeDirectoryForCurrentUser
     @State private var localEntries: [LocalFileEntry] = []
+    @State private var showNewFolderAlert = false
+    @State private var newFolderName = ""
+    @State private var selectedLocalId: UUID?
 
     var body: some View {
         HSplitView {
@@ -27,13 +30,27 @@ struct SFTPBrowserView: View {
         .onAppear {
             refreshLocal()
         }
+        .alert("New Folder", isPresented: $showNewFolderAlert) {
+            TextField("Folder name", text: $newFolderName)
+            Button("Create") {
+                guard !newFolderName.isEmpty else { return }
+                let path = controller.joinPath(controller.currentPath, newFolderName)
+                controller.mkdir(path)
+                newFolderName = ""
+            }
+            Button("Cancel", role: .cancel) {
+                newFolderName = ""
+            }
+        } message: {
+            Text("Enter a name for the new folder")
+        }
     }
 
     // MARK: - Local Panel
 
     private var localPanel: some View {
         VStack(spacing: 0) {
-            // Header
+            // Header with Up and Refresh buttons
             HStack(spacing: 8) {
                 Image(systemName: "laptopcomputer")
                     .font(.system(size: 12))
@@ -44,26 +61,25 @@ struct SFTPBrowserView: View {
                 Spacer()
 
                 Button {
-                    if let url = LocalFileBrowserHelper.selectFileForUpload() {
-                        let remoteDest = controller.joinPath(controller.currentPath, url.lastPathComponent)
-                        controller.upload(localPath: url.path, remotePath: remoteDest)
-                    }
+                    localPath = localPath.deletingLastPathComponent()
+                    refreshLocal()
                 } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 10))
-                        Text("Upload")
-                            .font(.system(size: 11, weight: .medium))
-                    }
-                    .foregroundStyle(.blue)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(Color.blue.opacity(0.1))
-                    )
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.blue)
                 }
                 .buttonStyle(.plain)
+                .help("Go to Parent Directory")
+
+                Button {
+                    refreshLocal()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.blue)
+                }
+                .buttonStyle(.plain)
+                .help("Refresh")
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -71,57 +87,64 @@ struct SFTPBrowserView: View {
 
             Divider()
 
-            // Path bar
-            HStack(spacing: 6) {
-                Image(systemName: "folder")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-
-                Text(localPath.path)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-
-                Spacer()
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(Color(nsColor: .windowBackgroundColor).opacity(0.3))
+            // Breadcrumb path bar
+            localBreadcrumbBar
 
             Divider()
 
             // Local file list
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    // Parent directory
-                    localFileRow(name: "..", icon: "folder.fill", iconColor: .blue, size: "--", date: "") {
-                        localPath = localPath.deletingLastPathComponent()
-                        refreshLocal()
-                    }
+                    // Parent directory - single click navigates immediately
+                    LocalFileRowView(
+                        name: "..",
+                        icon: "folder.fill",
+                        iconColor: .blue,
+                        size: "--",
+                        date: "",
+                        isDirectory: true,
+                        isSelected: false,
+                        hasDoubleClick: false,
+                        singleClickAction: {
+                            localPath = localPath.deletingLastPathComponent()
+                            refreshLocal()
+                        }
+                    )
                     Divider().padding(.leading, 40)
 
                     ForEach(localEntries) { entry in
-                        localFileRow(
+                        LocalFileRowView(
                             name: entry.name,
                             icon: entry.icon,
                             iconColor: entry.isDirectory ? .blue : .secondary,
                             size: entry.formattedSize,
-                            date: entry.formattedDate
-                        ) {
-                            if entry.isDirectory {
-                                localPath = entry.url
-                                refreshLocal()
-                            }
-                        }
-                        .contextMenu {
-                            if !entry.isDirectory {
-                                Button {
-                                    let remoteDest = controller.joinPath(controller.currentPath, entry.name)
-                                    controller.upload(localPath: entry.url.path, remotePath: remoteDest)
-                                } label: {
-                                    Label("Upload to Remote", systemImage: "arrow.up.circle")
+                            date: entry.formattedDate,
+                            isDirectory: entry.isDirectory,
+                            isSelected: selectedLocalId == entry.id,
+                            hasDoubleClick: true,
+                            singleClickAction: {
+                                selectedLocalId = entry.id
+                            },
+                            doubleClickAction: {
+                                if entry.isDirectory {
+                                    localPath = entry.url
+                                    refreshLocal()
                                 }
+                            },
+                            onUpload: {
+                                let remoteDest = controller.joinPath(controller.currentPath, entry.name)
+                                controller.upload(localPath: entry.url.path, remotePath: remoteDest, isDirectory: entry.isDirectory)
+                            }
+                        )
+                        .contextMenu {
+                            Button {
+                                let remoteDest = controller.joinPath(controller.currentPath, entry.name)
+                                controller.upload(localPath: entry.url.path, remotePath: remoteDest, isDirectory: entry.isDirectory)
+                            } label: {
+                                Label(
+                                    entry.isDirectory ? "Upload Folder to Remote" : "Upload to Remote",
+                                    systemImage: "arrow.up.circle"
+                                )
                             }
                         }
 
@@ -131,6 +154,9 @@ struct SFTPBrowserView: View {
                     }
                 }
             }
+        }
+        .onChange(of: localPath) {
+            selectedLocalId = nil
         }
     }
 
@@ -153,7 +179,51 @@ struct SFTPBrowserView: View {
                 Spacer()
 
                 Button {
-                    // Go up one directory
+                    if let url = LocalFileBrowserHelper.selectItemForUpload() {
+                        let isDir = LocalFileBrowserHelper.isDirectory(url)
+                        let remoteDest = controller.joinPath(controller.currentPath, url.lastPathComponent)
+                        controller.upload(localPath: url.path, remotePath: remoteDest, isDirectory: isDir)
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "arrow.up.circle.fill")
+                            .font(.system(size: 10))
+                        Text("Upload")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .foregroundStyle(.blue)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(Color.blue.opacity(0.1))
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("Upload file or folder to current remote directory")
+
+                Button {
+                    newFolderName = ""
+                    showNewFolderAlert = true
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "folder.badge.plus")
+                            .font(.system(size: 10))
+                        Text("New Folder")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .foregroundStyle(.teal)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(Color.teal.opacity(0.1))
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("Create new folder in current remote directory")
+
+                Button {
                     let parent = (controller.currentPath as NSString).deletingLastPathComponent
                     controller.changeDirectory(parent)
                 } label: {
@@ -196,15 +266,71 @@ struct SFTPBrowserView: View {
                     if let destDir = LocalFileBrowserHelper.selectDownloadDirectory() {
                         let remoteSrc = controller.joinPath(controller.currentPath, entry.name)
                         let localDest = destDir.appendingPathComponent(entry.name).path
-                        controller.download(remotePath: remoteSrc, localPath: localDest)
+                        controller.download(remotePath: remoteSrc, localPath: localDest, isDirectory: entry.isDirectory)
                     }
                 },
                 onDelete: { entry in
                     let path = controller.joinPath(controller.currentPath, entry.name)
                     controller.remove(path, isDirectory: entry.isDirectory)
+                },
+                onPathNavigate: { path in
+                    controller.changeDirectory(path)
                 }
             )
         }
+    }
+
+    // MARK: - Local Breadcrumb Path Bar
+
+    private var localBreadcrumbBar: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "folder")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    let segments = localPathSegments
+                    ForEach(segments.indices, id: \.self) { index in
+                        if index > 0 {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8))
+                                .foregroundStyle(.quaternary)
+                        }
+
+                        Button {
+                            let targetPath = buildLocalPath(upTo: index, from: segments)
+                            localPath = URL(fileURLWithPath: targetPath)
+                            refreshLocal()
+                        } label: {
+                            Text(segments[index])
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(index == segments.count - 1 ? .primary : .secondary)
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            Spacer()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.3))
+    }
+
+    private var localPathSegments: [String] {
+        let path = localPath.path
+        if path == "/" { return ["/"] }
+        var segments = ["/"]
+        segments.append(contentsOf: path.split(separator: "/").map(String.init))
+        return segments
+    }
+
+    private func buildLocalPath(upTo index: Int, from segments: [String]) -> String {
+        if index == 0 { return "/" }
+        return "/" + segments[1...index].joined(separator: "/")
     }
 
     // MARK: - Helpers
@@ -212,15 +338,37 @@ struct SFTPBrowserView: View {
     private func refreshLocal() {
         localEntries = LocalFileBrowserHelper.listDirectory(localPath)
     }
+}
 
-    private func localFileRow(
-        name: String,
-        icon: String,
-        iconColor: Color,
-        size: String,
-        date: String,
-        action: @escaping () -> Void
-    ) -> some View {
+/// Individual local file row with selection and hover upload button
+private struct LocalFileRowView: View {
+    let name: String
+    let icon: String
+    let iconColor: Color
+    let size: String
+    let date: String
+    let isDirectory: Bool
+    let isSelected: Bool
+    let hasDoubleClick: Bool
+    var singleClickAction: (() -> Void)?
+    var doubleClickAction: (() -> Void)?
+    var onUpload: (() -> Void)?
+
+    @State private var isHovered = false
+
+    @ViewBuilder
+    var body: some View {
+        if hasDoubleClick {
+            row
+                .onTapGesture(count: 2) { doubleClickAction?() }
+                .onTapGesture(count: 1) { singleClickAction?() }
+        } else {
+            row
+                .onTapGesture { singleClickAction?() }
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: 14))
@@ -233,6 +381,19 @@ struct SFTPBrowserView: View {
 
             Spacer()
 
+            if isHovered && onUpload != nil {
+                Button {
+                    onUpload?()
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 14))
+                        .foregroundStyle(.blue)
+                }
+                .buttonStyle(.plain)
+                .help(isDirectory ? "Upload Folder to Remote" : "Upload to Remote")
+                .transition(.opacity)
+            }
+
             Text(size)
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(.secondary)
@@ -244,7 +405,15 @@ struct SFTPBrowserView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 4)
+                .fill(isSelected ? Color.accentColor.opacity(0.15) : (isHovered ? Color(nsColor: .windowBackgroundColor).opacity(0.5) : Color.clear))
+        )
         .contentShape(Rectangle())
-        .onTapGesture(count: 2, perform: action)
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.15)) {
+                isHovered = hovering
+            }
+        }
     }
 }

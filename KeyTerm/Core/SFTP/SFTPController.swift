@@ -146,8 +146,8 @@ final class SFTPController: Identifiable {
         }
     }
 
-    /// Download file
-    func download(remotePath: String, localPath: String) {
+    /// Download file or directory
+    func download(remotePath: String, localPath: String, isDirectory: Bool = false) {
         let transfer = SFTPTransfer(
             hostId: host.id,
             hostAlias: host.displayName,
@@ -163,7 +163,8 @@ final class SFTPController: Identifiable {
         state = .transferring
         onStateChange?(state)
 
-        executeCommand("get \"\(remotePath)\" \"\(localPath)\"") { [weak self] output in
+        let cmd = isDirectory ? "get -r \"\(remotePath)\" \"\(localPath)\"" : "get \"\(remotePath)\" \"\(localPath)\""
+        executeCommand(cmd) { [weak self] output in
             guard let self else { return }
             self.state = .ready
             self.onStateChange?(self.state)
@@ -184,8 +185,8 @@ final class SFTPController: Identifiable {
         }
     }
 
-    /// Upload file
-    func upload(localPath: String, remotePath: String) {
+    /// Upload file or directory
+    func upload(localPath: String, remotePath: String, isDirectory: Bool = false) {
         let fileName = (localPath as NSString).lastPathComponent
         let transfer = SFTPTransfer(
             hostId: host.id,
@@ -202,7 +203,8 @@ final class SFTPController: Identifiable {
         state = .transferring
         onStateChange?(state)
 
-        executeCommand("put \"\(localPath)\" \"\(remotePath)\"") { [weak self] output in
+        let cmd = isDirectory ? "put -r \"\(localPath)\" \"\(remotePath)\"" : "put \"\(localPath)\" \"\(remotePath)\""
+        executeCommand(cmd) { [weak self] output in
             guard let self else { return }
             self.state = .ready
             self.onStateChange?(self.state)
