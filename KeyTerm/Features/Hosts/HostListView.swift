@@ -148,7 +148,7 @@ struct HostListView: View {
         HStack(spacing: 8) {
             // Quick filters
             FilterChip(
-                title: "All",
+                title: String(localized: "All"),
                 icon: "square.grid.2x2",
                 isSelected: selectedFilter == .all
             ) {
@@ -156,7 +156,7 @@ struct HostListView: View {
             }
 
             FilterChip(
-                title: "Favorites",
+                title: String(localized: "Favorites"),
                 icon: "star.fill",
                 isSelected: selectedFilter == .favorites,
                 accentColor: .yellow

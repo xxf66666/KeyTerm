@@ -27,7 +27,7 @@ struct ThemePickerView: View {
                     }
                     .pickerStyle(.radioGroup)
                 } header: {
-                    Text("Language")
+                    Text(String(localized: "Language"))
                         .font(.headline)
                 }
 

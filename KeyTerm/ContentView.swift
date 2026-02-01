@@ -345,13 +345,13 @@ struct SidebarView: View {
             Section {
                 SidebarItem(
                     icon: "server.rack",
-                    title: "All Hosts",
+                    title: String(localized: "All Hosts"),
                     iconColor: .green,
                     isSelected: appState.selectedSidebarSection == .allHosts
                 )
                 .tag(SidebarSection.allHosts)
             } header: {
-                Text("Library")
+                Text(String(localized: "Library"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
@@ -361,7 +361,7 @@ struct SidebarView: View {
             Section {
                 SidebarItem(
                     icon: "key.fill",
-                    title: "SSH Keys",
+                    title: String(localized: "SSH Keys"),
                     iconColor: .cyan,
                     isSelected: appState.selectedSidebarSection == .keys
                 )
@@ -369,13 +369,13 @@ struct SidebarView: View {
 
                 SidebarItem(
                     icon: "apple.terminal",
-                    title: "Snippets",
+                    title: String(localized: "Snippets"),
                     iconColor: .purple,
                     isSelected: appState.selectedSidebarSection == .snippets
                 )
                 .tag(SidebarSection.snippets)
             } header: {
-                Text("Management")
+                Text(String(localized: "Management"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
@@ -385,7 +385,7 @@ struct SidebarView: View {
             Section {
                 SidebarItem(
                     icon: "waveform",
-                    title: "Recordings",
+                    title: String(localized: "Recordings"),
                     iconColor: .orange,
                     isSelected: appState.selectedSidebarSection == .recordings
                 )
@@ -393,13 +393,13 @@ struct SidebarView: View {
 
                 SidebarItem(
                     icon: "arrow.left.arrow.right",
-                    title: "SFTP",
+                    title: String(localized: "SFTP"),
                     iconColor: .teal,
                     isSelected: appState.selectedSidebarSection == .sftp
                 )
                 .tag(SidebarSection.sftp)
             } header: {
-                Text("Tools")
+                Text(String(localized: "Tools"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)

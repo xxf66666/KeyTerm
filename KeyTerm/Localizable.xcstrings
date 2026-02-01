@@ -406,6 +406,16 @@
         }
       }
     },
+    "All" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部"
+          }
+        }
+      }
+    },
     "All Hosts" : {
       "localizations" : {
         "zh-Hans" : {
@@ -842,6 +852,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "创建片段"
+          }
+        }
+      }
+    },
+    "Created" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建时间"
           }
         }
       }
@@ -1359,6 +1380,9 @@
         }
       }
     },
+    "Favorites" : {
+
+    },
     "Fix & Reconnect" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1619,6 +1643,17 @@
         }
       }
     },
+    "Info" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "信息"
+          }
+        }
+      }
+    },
     "Initializing SSH connection..." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1733,7 +1768,25 @@
 
     },
     "Language" : {
-
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语言"
+          }
+        }
+      }
+    },
+    "Last Used" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最后使用"
+          }
+        }
+      }
     },
     "Library" : {
       "localizations" : {
@@ -2225,6 +2278,17 @@
         }
       }
     },
+    "Port number" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "端口号"
+          }
+        }
+      }
+    },
     "preview" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2710,6 +2774,17 @@
         }
       }
     },
+    "Terminal Preview" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "终端预览"
+          }
+        }
+      }
+    },
     "Terminal Theme" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2756,6 +2831,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此密钥被 %lld 个主机使用。删除将移除这些主机的密钥关联。\n\n确定要删除吗？"
+          }
+        }
+      }
+    },
+    "this snippet" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此片段"
           }
         }
       }
@@ -2846,6 +2932,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未保存的更改"
+          }
+        }
+      }
+    },
+    "Untitled Snippet" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名片段"
+          }
+        }
+      }
+    },
+    "Updated" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新时间"
           }
         }
       }
