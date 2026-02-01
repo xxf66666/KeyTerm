@@ -16,6 +16,7 @@ struct KeyTermApp: App {
             ContentView()
                 .applyLocale(appState.appLocale)
         }
+        .defaultSize(width: 1280, height: 820)
 
         Settings {
             SettingsView()

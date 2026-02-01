@@ -29,26 +29,27 @@ struct ContentView: View {
             SidebarView()
                 .navigationSplitViewColumnWidth(
                     min: Constants.UI.sidebarMinWidth,
-                    ideal: Constants.UI.sidebarIdealWidth
+                    ideal: Constants.UI.sidebarIdealWidth,
+                    max: Constants.UI.sidebarMaxWidth
                 )
         } content: {
             // Content based on sidebar selection
             switch appState.selectedSidebarSection {
             case .keys:
                 IdentityListView()
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+                    .navigationSplitViewColumnWidth(min: Constants.UI.contentMinWidth, ideal: Constants.UI.contentIdealWidth, max: Constants.UI.contentMaxWidth)
             case .snippets:
                 SnippetListView()
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+                    .navigationSplitViewColumnWidth(min: Constants.UI.contentMinWidth, ideal: Constants.UI.contentIdealWidth, max: Constants.UI.contentMaxWidth)
             case .recordings:
                 RecordingListView()
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+                    .navigationSplitViewColumnWidth(min: Constants.UI.contentMinWidth, ideal: Constants.UI.contentIdealWidth, max: Constants.UI.contentMaxWidth)
             case .sftp:
                 SFTPListView()
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+                    .navigationSplitViewColumnWidth(min: Constants.UI.contentMinWidth, ideal: Constants.UI.contentIdealWidth, max: Constants.UI.contentMaxWidth)
             default:
                 HostListView(section: appState.selectedSidebarSection)
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+                    .navigationSplitViewColumnWidth(min: Constants.UI.contentMinWidth, ideal: Constants.UI.contentIdealWidth, max: Constants.UI.contentMaxWidth)
             }
         } detail: {
             // Detail: show key/snippet detail when in management mode, otherwise terminal
@@ -111,6 +112,7 @@ struct ContentView: View {
             .animation(.easeInOut(duration: 0.2), value: appState.selectedSnippetId)
             .animation(.easeInOut(duration: 0.2), value: appState.selectedRecordingId)
         }
+        .frame(minWidth: Constants.UI.windowMinWidth, minHeight: Constants.UI.windowMinHeight)
         .navigationTitle("")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -345,13 +347,13 @@ struct SidebarView: View {
             Section {
                 SidebarItem(
                     icon: "server.rack",
-                    title: String(localized: "All Hosts"),
+                    title: "All Hosts",
                     iconColor: .green,
                     isSelected: appState.selectedSidebarSection == .allHosts
                 )
                 .tag(SidebarSection.allHosts)
             } header: {
-                Text(String(localized: "Library"))
+                Text("Library")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
@@ -361,7 +363,7 @@ struct SidebarView: View {
             Section {
                 SidebarItem(
                     icon: "key.fill",
-                    title: String(localized: "SSH Keys"),
+                    title: "SSH Keys",
                     iconColor: .cyan,
                     isSelected: appState.selectedSidebarSection == .keys
                 )
@@ -369,13 +371,13 @@ struct SidebarView: View {
 
                 SidebarItem(
                     icon: "apple.terminal",
-                    title: String(localized: "Snippets"),
+                    title: "Snippets",
                     iconColor: .purple,
                     isSelected: appState.selectedSidebarSection == .snippets
                 )
                 .tag(SidebarSection.snippets)
             } header: {
-                Text(String(localized: "Management"))
+                Text("Management")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
@@ -385,7 +387,7 @@ struct SidebarView: View {
             Section {
                 SidebarItem(
                     icon: "waveform",
-                    title: String(localized: "Recordings"),
+                    title: "Recordings",
                     iconColor: .orange,
                     isSelected: appState.selectedSidebarSection == .recordings
                 )
@@ -393,13 +395,13 @@ struct SidebarView: View {
 
                 SidebarItem(
                     icon: "arrow.left.arrow.right",
-                    title: String(localized: "SFTP"),
+                    title: "SFTP",
                     iconColor: .teal,
                     isSelected: appState.selectedSidebarSection == .sftp
                 )
                 .tag(SidebarSection.sftp)
             } header: {
-                Text(String(localized: "Tools"))
+                Text("Tools")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
@@ -414,7 +416,7 @@ struct SidebarView: View {
 // Helper view for sidebar items
 struct SidebarItem: View {
     let icon: String
-    let title: String
+    let title: LocalizedStringKey
     let iconColor: Color
     let isSelected: Bool
     @State private var isHovering = false

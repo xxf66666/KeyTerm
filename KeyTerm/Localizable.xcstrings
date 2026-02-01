@@ -250,7 +250,13 @@
     "$ ssh root@server" : {
 
     },
+    "7 Days" : {
+
+    },
     "22" : {
+
+    },
+    "30 Days" : {
 
     },
     "A" : {
@@ -425,6 +431,9 @@
           }
         }
       }
+    },
+    "All Servers" : {
+
     },
     "All Tags" : {
       "localizations" : {
@@ -618,6 +627,9 @@
           }
         }
       }
+    },
+    "Clear Filters" : {
+
     },
     "Comma separated: nginx, restart, server" : {
       "localizations" : {
@@ -2665,6 +2677,9 @@
         }
       }
     },
+    "Server" : {
+
+    },
     "SFTP" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2866,6 +2881,9 @@
         }
       }
     },
+    "Today" : {
+
+    },
     "Tools" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2905,6 +2923,9 @@
           }
         }
       }
+    },
+    "Try adjusting your filters" : {
+
     },
     "Unable to Connect" : {
       "localizations" : {

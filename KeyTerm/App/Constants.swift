@@ -23,10 +23,15 @@ enum Constants {
 
     /// UI
     enum UI {
-        static let sidebarMinWidth: CGFloat = 200
-        static let sidebarIdealWidth: CGFloat = 250
+        static let sidebarMinWidth: CGFloat = 180
+        static let sidebarIdealWidth: CGFloat = 220
+        static let sidebarMaxWidth: CGFloat = 280
+        static let contentMinWidth: CGFloat = 220
+        static let contentIdealWidth: CGFloat = 280
+        static let contentMaxWidth: CGFloat = 400
         static let terminalMinWidth: CGFloat = 400
-        static let windowMinHeight: CGFloat = 500
+        static let windowMinWidth: CGFloat = 960
+        static let windowMinHeight: CGFloat = 600
     }
 
     /// Keychain

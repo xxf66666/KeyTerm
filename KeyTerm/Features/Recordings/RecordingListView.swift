@@ -12,6 +12,7 @@ struct RecordingListView: View {
     @State private var appState = AppState.shared
     @State private var recordings: [SessionRecording] = []
     @State private var searchText = ""
+    @State private var selectedHostFilter: String? = nil
     @State private var showingDeleteAlert = false
     @State private var recordingToDelete: SessionRecording?
     @State private var errorMessage: String?
@@ -22,8 +23,14 @@ struct RecordingListView: View {
 
             Divider()
 
+            filterBar
+
+            Divider()
+
             if recordings.isEmpty && searchText.isEmpty {
                 emptyState
+            } else if filteredRecordings.isEmpty {
+                noResultsState
             } else {
                 List(selection: Binding(
                     get: {
@@ -87,7 +94,7 @@ struct RecordingListView: View {
                 Spacer()
 
                 if !recordings.isEmpty {
-                    Text("\(recordings.count)")
+                    Text("\(filteredRecordings.count)")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8)
@@ -132,6 +139,116 @@ struct RecordingListView: View {
             Rectangle()
                 .fill(Color(nsColor: .windowBackgroundColor).opacity(0.8))
         )
+    }
+
+    private var filterBar: some View {
+        HStack(spacing: 8) {
+            // Server dropdown
+            Menu {
+                Button {
+                    selectedHostFilter = nil
+                } label: {
+                    HStack {
+                        Text(String(localized: "All Servers"))
+                        if selectedHostFilter == nil {
+                            Spacer()
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+
+                if !uniqueHosts.isEmpty {
+                    Divider()
+
+                    ForEach(uniqueHosts, id: \.self) { host in
+                        Button {
+                            selectedHostFilter = host
+                        } label: {
+                            HStack {
+                                Text(host)
+                                if selectedHostFilter == host {
+                                    Spacer()
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "server.rack")
+                        .font(.system(size: 10))
+                    Text(selectedHostFilter ?? String(localized: "Server"))
+                        .font(.system(size: 11))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    Capsule()
+                        .fill(selectedHostFilter != nil ? Color.orange.opacity(0.2) : Color(nsColor: .controlBackgroundColor))
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(selectedHostFilter != nil ? Color.orange.opacity(0.5) : Color.clear, lineWidth: 1)
+                )
+                .foregroundStyle(selectedHostFilter != nil ? .orange : .secondary)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+
+            Spacer()
+
+            // Clear filters button
+            if hasActiveFilters {
+                Button {
+                    selectedHostFilter = nil
+                    searchText = ""
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .semibold))
+                        Text(String(localized: "Clear"))
+                            .font(.system(size: 11))
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.3))
+    }
+
+    private var noResultsState: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 32, weight: .light))
+                .foregroundStyle(.tertiary)
+
+            VStack(spacing: 6) {
+                Text("No Results")
+                    .font(.system(size: 16, weight: .semibold))
+
+                Text("Try adjusting your filters")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            }
+
+            Button {
+                selectedHostFilter = nil
+                searchText = ""
+            } label: {
+                Text("Clear Filters")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.orange)
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var emptyState: some View {
@@ -192,14 +309,34 @@ struct RecordingListView: View {
 
     // MARK: - Computed
 
+    private var uniqueHosts: [String] {
+        let hosts = Set(recordings.map { $0.hostname })
+        return hosts.sorted()
+    }
+
+    private var hasActiveFilters: Bool {
+        selectedHostFilter != nil || !searchText.isEmpty
+    }
+
     private var filteredRecordings: [SessionRecording] {
-        if searchText.isEmpty { return recordings }
-        let keyword = searchText.lowercased()
-        return recordings.filter {
-            $0.title.lowercased().contains(keyword) ||
-            $0.hostAlias.lowercased().contains(keyword) ||
-            $0.hostname.lowercased().contains(keyword)
+        var result = recordings
+
+        // Host filter
+        if let host = selectedHostFilter {
+            result = result.filter { $0.hostname == host }
         }
+
+        // Search text filter
+        if !searchText.isEmpty {
+            let keyword = searchText.lowercased()
+            result = result.filter {
+                $0.title.lowercased().contains(keyword) ||
+                $0.hostAlias.lowercased().contains(keyword) ||
+                $0.hostname.lowercased().contains(keyword)
+            }
+        }
+
+        return result
     }
 
     // MARK: - Actions
