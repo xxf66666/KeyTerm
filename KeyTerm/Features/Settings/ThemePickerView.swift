@@ -18,6 +18,21 @@ struct ThemePickerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                // Language
+                Section {
+                    Picker(String(localized: "Language"), selection: $appState.appLanguage) {
+                        Text(String(localized: "System Default")).tag("system")
+                        Text("English").tag("en")
+                        Text("简体中文").tag("zh-Hans")
+                    }
+                    .pickerStyle(.radioGroup)
+                } header: {
+                    Text("Language")
+                        .font(.headline)
+                }
+
+                Divider()
+
                 // Theme grid
                 Section {
                     LazyVGrid(columns: columns, spacing: 16) {

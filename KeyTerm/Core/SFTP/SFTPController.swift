@@ -81,7 +81,7 @@ final class SFTPController: Identifiable {
         do {
             try pty.start(path: Constants.SFTP.sftpPath, arguments: args)
         } catch {
-            state = .failed("PTY error: \(error.localizedDescription)")
+            state = .failed(String(localized: "PTY error: \(error.localizedDescription)"))
             onStateChange?(state)
         }
     }
@@ -385,20 +385,20 @@ final class SFTPController: Identifiable {
             onStateChange?(state)
 
         case .hostKeyChanged:
-            state = .failed("Host key has changed")
+            state = .failed(String(localized: "Host key has changed"))
             onStateChange?(state)
             disconnect()
 
         case .connectionRefused:
-            state = .failed("Connection refused")
+            state = .failed(String(localized: "Connection refused"))
             onStateChange?(state)
 
         case .connectionTimeout:
-            state = .failed("Connection timed out")
+            state = .failed(String(localized: "Connection timed out"))
             onStateChange?(state)
 
         case .authenticationFailed:
-            state = .failed("Authentication failed")
+            state = .failed(String(localized: "Authentication failed"))
             onStateChange?(state)
 
         default:

@@ -33,22 +33,22 @@ enum SSHSessionError: Error, Equatable, Sendable {
     var localizedDescription: String {
         switch self {
         case .connectionRefused:
-            return "Connection refused"
+            return String(localized: "Connection refused")
         case .connectionTimeout:
-            return "Connection timed out"
+            return String(localized: "Connection timed out")
         case .authenticationFailed:
-            return "Authentication failed"
+            return String(localized: "Authentication failed")
         case .hostKeyChanged:
-            return "Remote host identification has changed"
+            return String(localized: "Remote host identification has changed")
         case .unprotectedPrivateKey(let keyPath):
             if let path = keyPath {
-                return "Private key '\(path)' has insecure permissions"
+                return String(localized: "Private key '\(path)' has insecure permissions")
             }
-            return "Private key has insecure permissions"
+            return String(localized: "Private key has insecure permissions")
         case .processExitedUnexpectedly(let code):
-            return "Process exited with code \(code)"
+            return String(localized: "Process exited with code \(code)")
         case .ptyError(let message):
-            return "PTY error: \(message)"
+            return String(localized: "PTY error: \(message)")
         }
     }
 }
@@ -119,7 +119,7 @@ final class SSHSession: Identifiable {
         promptDetector.clear()
         bytesReceivedSinceLastPrompt = 0
         connectionLog.start()
-        connectionLog.addEntry(phase: .connecting, message: "Connecting to \(host.hostname):\(host.port)...")
+        connectionLog.addEntry(phase: .connecting, message: String(localized: "Connecting to \(host.hostname):\(host.port)..."))
 
         // Resolve identity if needed
         var identity: Identity?
@@ -367,7 +367,7 @@ final class SSHSession: Identifiable {
     private func handlePrompt(_ promptType: PromptDetector.PromptType) {
         switch promptType {
         case .password:
-            connectionLog.addEntry(phase: .authenticating, message: "Password authentication requested")
+            connectionLog.addEntry(phase: .authenticating, message: String(localized: "Password authentication requested"))
             // Try auto-fill from keychain asynchronously
             // This moves the 5-50ms Keychain query off the main thread
             Task.detached(priority: .userInitiated) { [weak self] in
@@ -386,7 +386,7 @@ final class SSHSession: Identifiable {
             }
 
         case .passphrase(let keyPath):
-            connectionLog.addEntry(phase: .authenticating, message: "Passphrase required for key")
+            connectionLog.addEntry(phase: .authenticating, message: String(localized: "Passphrase required for key"))
             // Try auto-fill from keychain asynchronously
             Task.detached(priority: .userInitiated) { [weak self, keyPath] in
                 guard let self = self else { return }
@@ -407,34 +407,34 @@ final class SSHSession: Identifiable {
             }
 
         case .hostKeyConfirm(let fingerprint):
-            connectionLog.addEntry(phase: .hostKeyVerification, message: "Verifying host key...")
+            connectionLog.addEntry(phase: .hostKeyVerification, message: String(localized: "Verifying host key..."))
             state = .waitingForHostKeyConfirm(fingerprint: fingerprint)
             onStateChange?(state)
 
         case .hostKeyChanged:
-            connectionLog.markFailed(message: "Host key has changed")
+            connectionLog.markFailed(message: String(localized: "Host key has changed"))
             state = .failed(.hostKeyChanged)
             onStateChange?(state)
             disconnect()
 
         case .unprotectedPrivateKey(let keyPath):
-            connectionLog.markFailed(message: "Private key has insecure permissions")
+            connectionLog.markFailed(message: String(localized: "Private key has insecure permissions"))
             state = .failed(.unprotectedPrivateKey(keyPath: keyPath))
             onStateChange?(state)
             disconnect()
 
         case .connectionRefused:
-            connectionLog.markFailed(message: "Connection refused")
+            connectionLog.markFailed(message: String(localized: "Connection refused"))
             state = .failed(.connectionRefused)
             onStateChange?(state)
 
         case .connectionTimeout:
-            connectionLog.markFailed(message: "Connection timed out")
+            connectionLog.markFailed(message: String(localized: "Connection timed out"))
             state = .failed(.connectionTimeout)
             onStateChange?(state)
 
         case .authenticationFailed:
-            connectionLog.markFailed(message: "Authentication failed")
+            connectionLog.markFailed(message: String(localized: "Authentication failed"))
             state = .failed(.authenticationFailed)
             onStateChange?(state)
         }

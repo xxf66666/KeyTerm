@@ -506,7 +506,7 @@ struct IdentityDetailView: View {
             identity = updated
             isEditingName = false
         } catch {
-            errorMessage = "Failed to update name: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to update name: \(error.localizedDescription)")
         }
     }
 
@@ -541,7 +541,7 @@ struct IdentityDetailView: View {
             try IdentityRepository.shared.delete(identity)
             onDelete?()
         } catch {
-            errorMessage = "Failed to delete: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to delete: \(error.localizedDescription)")
         }
     }
 
@@ -565,9 +565,9 @@ struct IdentityDetailView: View {
 
     private func typeLabel(for identity: Identity) -> String {
         switch identity.type {
-        case .keyfile: return "Private Key"
-        case .agent: return "SSH Agent"
-        case .password: return "Password"
+        case .keyfile: return String(localized: "Private Key")
+        case .agent: return String(localized: "SSH Agent")
+        case .password: return String(localized: "Password")
         }
     }
 }

@@ -142,13 +142,13 @@ struct SFTPSessionView: View {
     private func sftpStatusText(_ controller: SFTPController) -> String {
         switch controller.state {
         case .ready: return "● \(controller.host.hostname)"
-        case .executing: return "⟳ Executing command..."
-        case .transferring: return "↕ Transferring..."
-        case .connecting: return "⟳ Connecting..."
-        case .waitingForPassword: return "🔐 Password required"
-        case .waitingForPassphrase: return "🔑 Passphrase required"
-        case .waitingForHostKeyConfirm: return "⚠️  Host key verification"
-        case .disconnected: return "○ Disconnected"
+        case .executing: return String(localized: "⟳ Executing command...")
+        case .transferring: return String(localized: "↕ Transferring...")
+        case .connecting: return String(localized: "⟳ Connecting...")
+        case .waitingForPassword: return String(localized: "🔐 Password required")
+        case .waitingForPassphrase: return String(localized: "🔑 Passphrase required")
+        case .waitingForHostKeyConfirm: return String(localized: "⚠️  Host key verification")
+        case .disconnected: return String(localized: "○ Disconnected")
         case .failed(let error): return "✗ \(error)"
         }
     }

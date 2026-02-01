@@ -212,7 +212,7 @@ struct RecordingListView: View {
                 appState.selectedRecordingId = nil
             }
         } catch {
-            errorMessage = "Failed to load recordings: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to load recordings: \(error.localizedDescription)")
         }
     }
 
@@ -225,7 +225,7 @@ struct RecordingListView: View {
             loadRecordings()
             NotificationCenter.default.post(name: .recordingsDidChange, object: nil)
         } catch {
-            errorMessage = "Failed to delete recording: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to delete recording: \(error.localizedDescription)")
         }
     }
 

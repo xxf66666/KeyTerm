@@ -208,7 +208,7 @@ struct IdentityListView: View {
                 appState.selectedIdentityId = nil
             }
         } catch {
-            errorMessage = "Failed to load identities: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to load identities: \(error.localizedDescription)")
         }
     }
 
@@ -219,7 +219,7 @@ struct IdentityListView: View {
 
             // Start accessing the security-scoped resource
             guard url.startAccessingSecurityScopedResource() else {
-                errorMessage = "Failed to access the selected file"
+                errorMessage = String(localized: "Failed to access the selected file")
                 return
             }
 
@@ -251,12 +251,12 @@ struct IdentityListView: View {
                 appState.selectedIdentityId = identityId
 
             } catch {
-                errorMessage = "Failed to add identity: \(error.localizedDescription)"
+                errorMessage = String(localized: "Failed to add identity: \(error.localizedDescription)")
             }
 
         case .failure(let error):
             if (error as NSError).code != NSUserCancelledError {
-                errorMessage = "Failed to select file: \(error.localizedDescription)"
+                errorMessage = String(localized: "Failed to select file: \(error.localizedDescription)")
             }
         }
     }
@@ -282,7 +282,7 @@ struct IdentityListView: View {
             loadIdentities()
 
         } catch {
-            errorMessage = "Failed to delete identity: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to delete identity: \(error.localizedDescription)")
         }
     }
 
@@ -290,9 +290,9 @@ struct IdentityListView: View {
         let isValid = IdentityRepository.shared.validateKeyfile(for: identity)
 
         if isValid {
-            errorMessage = "Identity is valid and accessible"
+            errorMessage = String(localized: "Identity is valid and accessible")
         } else {
-            errorMessage = "Identity file is not accessible. Please select it again."
+            errorMessage = String(localized: "Identity file is not accessible. Please select it again.")
         }
     }
 }
@@ -384,9 +384,9 @@ struct IdentityRowView: View {
 
     private var typeLabel: String {
         switch identity.type {
-        case .keyfile: return "Private Key"
-        case .agent: return "SSH Agent"
-        case .password: return "Password"
+        case .keyfile: return String(localized: "Private Key")
+        case .agent: return String(localized: "SSH Agent")
+        case .password: return String(localized: "Password")
         }
     }
 

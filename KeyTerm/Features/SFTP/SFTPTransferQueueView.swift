@@ -170,11 +170,11 @@ struct SFTPTransferQueueView: View {
 
     private func statusText(_ status: SFTPTransferStatus) -> String {
         switch status {
-        case .queued: return "Queued"
-        case .inProgress: return "Active"
-        case .completed: return "Done"
-        case .failed: return "Failed"
-        case .cancelled: return "Cancelled"
+        case .queued: return String(localized: "Queued")
+        case .inProgress: return String(localized: "Active")
+        case .completed: return String(localized: "Done")
+        case .failed: return String(localized: "Failed")
+        case .cancelled: return String(localized: "Cancelled")
         }
     }
 

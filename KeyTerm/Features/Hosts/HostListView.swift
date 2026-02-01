@@ -244,7 +244,7 @@ struct HostListView: View {
         if case .tag(let name) = selectedFilter {
             return name
         }
-        return "Tags"
+        return String(localized: "Tags")
     }
 
     private var isTagSelected: Bool {
@@ -322,17 +322,17 @@ struct HostListView: View {
     private var sectionTitle: String {
         switch section {
         case .group:
-            return "Group"
+            return String(localized: "Group")
         case .allHosts:
-            return "All Hosts"
+            return String(localized: "All Hosts")
         case .keys:
-            return "SSH Keys"
+            return String(localized: "SSH Keys")
         case .snippets:
-            return "Snippets"
+            return String(localized: "Snippets")
         case .recordings:
-            return "Recordings"
+            return String(localized: "Recordings")
         case .sftp:
-            return "SFTP"
+            return String(localized: "SFTP")
         }
     }
 
@@ -375,23 +375,23 @@ struct HostListView: View {
 
     private var emptyStateTitle: String {
         if !searchText.isEmpty {
-            return "No Results"
+            return String(localized: "No Results")
         }
         switch selectedFilter {
-        case .all: return "No Hosts"
-        case .favorites: return "No Favorites"
-        case .tag(let name): return "No \(name) Hosts"
+        case .all: return String(localized: "No Hosts")
+        case .favorites: return String(localized: "No Favorites")
+        case .tag(let name): return String(localized: "No \(name) Hosts")
         }
     }
 
     private var emptyStateMessage: String {
         if !searchText.isEmpty {
-            return "Try a different search term"
+            return String(localized: "Try a different search term")
         }
         switch selectedFilter {
-        case .all: return "Add your first host to get started"
-        case .favorites: return "Star hosts to add them to favorites"
-        case .tag: return "No hosts have this tag"
+        case .all: return String(localized: "Add your first host to get started")
+        case .favorites: return String(localized: "Star hosts to add them to favorites")
+        case .tag: return String(localized: "No hosts have this tag")
         }
     }
 

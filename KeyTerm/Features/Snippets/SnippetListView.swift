@@ -250,7 +250,7 @@ struct SnippetListView: View {
                 appState.selectedSnippetId = nil
             }
         } catch {
-            errorMessage = "Failed to load snippets: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to load snippets: \(error.localizedDescription)")
         }
     }
 
@@ -265,7 +265,7 @@ struct SnippetListView: View {
             appState.selectedSnippetId = newSnippet.id
             NotificationCenter.default.post(name: .snippetsDidChange, object: nil)
         } catch {
-            errorMessage = "Failed to create snippet: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to create snippet: \(error.localizedDescription)")
         }
     }
 
@@ -278,7 +278,7 @@ struct SnippetListView: View {
             loadSnippets()
             NotificationCenter.default.post(name: .snippetsDidChange, object: nil)
         } catch {
-            errorMessage = "Failed to delete snippet: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to delete snippet: \(error.localizedDescription)")
         }
     }
 
@@ -296,13 +296,13 @@ struct SnippetListView: View {
             appState.selectedSnippetId = copy.id
             NotificationCenter.default.post(name: .snippetsDidChange, object: nil)
         } catch {
-            errorMessage = "Failed to duplicate snippet: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to duplicate snippet: \(error.localizedDescription)")
         }
     }
 
     private func sendSnippetToTerminal(_ snippet: Snippet) {
         guard let session = appState.currentSession else {
-            errorMessage = "No active terminal session"
+            errorMessage = String(localized: "No active terminal session")
             return
         }
         try? SnippetRepository.shared.updateLastUsed(snippet)

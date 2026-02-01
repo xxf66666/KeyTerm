@@ -557,7 +557,7 @@ struct HostEditorView: View {
            trimmed.range(of: ipPattern, options: .regularExpression) != nil {
             hostnameError = nil
         } else {
-            hostnameError = "Invalid hostname format"
+            hostnameError = String(localized: "Invalid hostname format")
         }
     }
 

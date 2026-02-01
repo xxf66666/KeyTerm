@@ -63,7 +63,7 @@ struct RecordingLogView: View {
                 logContent
             }
         }
-        .background(Color(red: 0.08, green: 0.08, blue: 0.1))
+        .background(Color(nsColor: .textBackgroundColor))
         .task { parseFile() }
     }
 
@@ -112,8 +112,8 @@ struct RecordingLogView: View {
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(
                     entry.type == .input
-                        ? Color.green.opacity(0.9)
-                        : Color.primary.opacity(0.85)
+                        ? Color.green
+                        : Color.primary
                 )
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -26,12 +26,12 @@ final class ConnectionLog {
     }
 
     enum Phase: String {
-        case starting = "Starting"
-        case connecting = "Connecting"
-        case hostKeyVerification = "Host Key Verification"
-        case authenticating = "Authenticating"
-        case connected = "Connected"
-        case failed = "Failed"
+        case starting
+        case connecting
+        case hostKeyVerification
+        case authenticating
+        case connected
+        case failed
     }
 
     private(set) var entries: [Entry] = []
@@ -40,7 +40,7 @@ final class ConnectionLog {
     func start() {
         entries = []
         isActive = true
-        addEntry(phase: .starting, message: "Initializing SSH connection...")
+        addEntry(phase: .starting, message: String(localized: "Initializing SSH connection..."))
     }
 
     func addEntry(phase: Phase, message: String) {
@@ -73,7 +73,7 @@ final class ConnectionLog {
            entries[lastIndex].status == .inProgress {
             entries[lastIndex].status = .completed
         }
-        addEntry(phase: .connected, message: "Connection established")
+        addEntry(phase: .connected, message: String(localized: "Connection established"))
         isActive = false
     }
 

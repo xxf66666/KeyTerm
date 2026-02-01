@@ -155,7 +155,7 @@ struct RecordingDetailView: View {
             NotificationCenter.default.post(name: .recordingsDidChange, object: nil)
             onDelete?()
         } catch {
-            errorMessage = "Failed to delete: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to delete: \(error.localizedDescription)")
         }
     }
 

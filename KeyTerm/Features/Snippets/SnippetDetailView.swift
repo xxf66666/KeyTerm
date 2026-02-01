@@ -670,7 +670,7 @@ struct SnippetDetailView: View {
                 withAnimation(.easeOut(duration: 0.3)) { showSavedToast = false }
             }
         } catch {
-            errorMessage = "Failed to save: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to save: \(error.localizedDescription)")
         }
     }
 
@@ -681,7 +681,7 @@ struct SnippetDetailView: View {
             NotificationCenter.default.post(name: .snippetsDidChange, object: nil)
             onDelete?()
         } catch {
-            errorMessage = "Failed to delete: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to delete: \(error.localizedDescription)")
         }
     }
 
@@ -699,7 +699,7 @@ struct SnippetDetailView: View {
             NotificationCenter.default.post(name: .snippetsDidChange, object: nil)
             AppState.shared.selectedSnippetId = copy.id
         } catch {
-            errorMessage = "Failed to duplicate: \(error.localizedDescription)"
+            errorMessage = String(localized: "Failed to duplicate: \(error.localizedDescription)")
         }
     }
 
@@ -707,7 +707,7 @@ struct SnippetDetailView: View {
         guard let snippet = snippet else { return }
         let appState = AppState.shared
         guard let session = appState.currentSession else {
-            errorMessage = "No active terminal session"
+            errorMessage = String(localized: "No active terminal session")
             return
         }
         if hasChanges && canSave {

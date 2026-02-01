@@ -308,16 +308,16 @@ struct PasswordInputSheet: View {
     private var title: String {
         switch session.state {
         case .waitingForPassphrase:
-            return "Private Key Passphrase"
+            return String(localized: "Private Key Passphrase")
         default:
-            return "Authentication Required"
+            return String(localized: "Authentication Required")
         }
     }
 
     private var subtitle: String {
         switch session.state {
         case .waitingForPassphrase(let keyPath):
-            return keyPath ?? "Enter passphrase for private key"
+            return keyPath ?? String(localized: "Enter passphrase for private key")
         default:
             return session.host.connectionString
         }
@@ -888,17 +888,17 @@ struct SessionStatusBar: View {
         case .connected:
             return "● \(session.host.hostname)"
         case .connecting:
-            return "⟳ Establishing connection..."
+            return String(localized: "⟳ Establishing connection...")
         case .waitingForPassword:
-            return "🔐 Authentication required"
+            return String(localized: "🔐 Authentication required")
         case .waitingForPassphrase:
-            return "🔑 Passphrase required"
+            return String(localized: "🔑 Passphrase required")
         case .waitingForHostKeyConfirm:
-            return "⚠️  Host key verification"
+            return String(localized: "⚠️  Host key verification")
         case .disconnected:
-            return "○ Disconnected"
+            return String(localized: "○ Disconnected")
         case .disconnecting:
-            return "○ Closing connection..."
+            return String(localized: "○ Closing connection...")
         case .failed(let error):
             return "✗ \(error.localizedDescription)"
         }

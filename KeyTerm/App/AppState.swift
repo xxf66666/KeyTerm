@@ -64,6 +64,18 @@ final class AppState {
 
     // MARK: - Terminal Appearance
 
+    /// App language preference: "system", "en", "zh-Hans"
+    var appLanguage: String {
+        didSet {
+            UserDefaults.standard.set(appLanguage, forKey: "appLanguage")
+        }
+    }
+
+    /// Resolved locale based on language preference
+    var appLocale: Locale? {
+        appLanguage == "system" ? nil : Locale(identifier: appLanguage)
+    }
+
     /// Selected terminal theme ID (persisted to UserDefaults)
     var selectedThemeId: String {
         didSet {
@@ -89,6 +101,9 @@ final class AppState {
     }
 
     private init() {
+        let storedLanguage = UserDefaults.standard.string(forKey: "appLanguage")
+        self.appLanguage = storedLanguage ?? "system"
+
         let storedThemeId = UserDefaults.standard.string(forKey: "selectedThemeId")
         self.selectedThemeId = storedThemeId ?? TerminalTheme.defaultThemeId
 
@@ -204,33 +219,33 @@ final class AppState {
     func validateConnection(for host: Host) -> String? {
         let trimmedHost = host.hostname.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmedHost.isEmpty {
-            return "Hostname is required."
+            return String(localized: "Hostname is required.")
         }
 
         if host.port < 1 || host.port > 65535 {
-            return "Port must be between 1 and 65535."
+            return String(localized: "Port must be between 1 and 65535.")
         }
 
         if let identityId = host.identityId {
             guard let identity = try? IdentityRepository.shared.get(id: identityId) else {
-                return "Selected identity no longer exists. Please reselect it."
+                return String(localized: "Selected identity no longer exists. Please reselect it.")
             }
 
             if identity.type == .keyfile {
                 guard identity.keyPathBookmark != nil else {
-                    return "Key file is missing. Please reselect the private key."
+                    return String(localized: "Key file is missing. Please reselect the private key.")
                 }
 
                 guard let keyURL = try? IdentityRepository.shared.resolvePath(for: identity) else {
-                    return "Key file cannot be resolved. Please reselect the private key."
+                    return String(localized: "Key file cannot be resolved. Please reselect the private key.")
                 }
 
                 if !FileManager.default.fileExists(atPath: keyURL.path) {
-                    return "Key file not found at: \(keyURL.path)"
+                    return String(localized: "Key file not found at: \(keyURL.path)")
                 }
 
                 if !IdentityRepository.shared.validateKeyfile(for: identity) {
-                    return "Key file is not accessible. Please reselect the private key."
+                    return String(localized: "Key file is not accessible. Please reselect the private key.")
                 }
             }
         }
