@@ -2577,7 +2577,7 @@
         }
       }
     },
-    "Processing…" : {
+    "Processing..." : {
 
     },
     "ProxyJump" : {
@@ -3066,7 +3066,11 @@
         }
       }
     },
+    "Syncing..." : {
+
+    },
     "Syncing…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
