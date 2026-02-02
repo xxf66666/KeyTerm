@@ -26,12 +26,14 @@ enum Constants {
         static let sidebarMinWidth: CGFloat = 180
         static let sidebarIdealWidth: CGFloat = 220
         static let sidebarMaxWidth: CGFloat = 280
-        static let contentMinWidth: CGFloat = 220
+        static let contentMinWidth: CGFloat = 260
         static let contentIdealWidth: CGFloat = 280
         static let contentMaxWidth: CGFloat = 400
         static let terminalMinWidth: CGFloat = 400
-        static let windowMinWidth: CGFloat = 960
+        static let windowMinWidth: CGFloat = 800
         static let windowMinHeight: CGFloat = 600
+        /// Below this width the sidebar auto-collapses to save space
+        static let sidebarAutoCollapseWidth: CGFloat = 1100
     }
 
     /// Keychain

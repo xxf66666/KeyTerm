@@ -113,6 +113,25 @@ struct ContentView: View {
             .animation(.easeInOut(duration: 0.2), value: appState.selectedRecordingId)
         }
         .frame(minWidth: Constants.UI.windowMinWidth, minHeight: Constants.UI.windowMinHeight)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newWidth in
+            guard newWidth > 0 else { return }
+            let target: NavigationSplitViewVisibility =
+                newWidth < Constants.UI.sidebarAutoCollapseWidth ? .doubleColumn : .all
+            if columnVisibility != target {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    columnVisibility = target
+                }
+            }
+        }
+        .onChange(of: appState.sessions.count) { oldCount, newCount in
+            if newCount > oldCount {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    columnVisibility = .doubleColumn
+                }
+            }
+        }
         .navigationTitle("")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
