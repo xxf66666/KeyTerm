@@ -195,7 +195,76 @@ final class AppDatabase: Sendable {
             try db.create(index: "sftpTransfer_createdAt", on: "sftpTransfer", columns: ["createdAt"])
         }
 
+        // Sync metadata for iCloud sync
+        migrator.registerMigration("v8_sync_metadata") { db in
+            // Add sync columns to syncable tables
+            let syncableTables = ["host", "hostGroup", "hostTag", "identity", "snippet"]
+            for table in syncableTables {
+                try db.alter(table: table) { t in
+                    t.add(column: "ckRecordSystemFields", .blob)
+                    t.add(column: "syncStatus", .text).defaults(to: "pending")
+                    t.add(column: "localModifiedAt", .datetime)
+                    t.add(column: "isDeleted", .boolean).defaults(to: false)
+                }
+            }
+
+            // Create sync change log table
+            try db.create(table: "syncChangeLog") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("recordType", .text).notNull()
+                t.column("recordId", .text).notNull()
+                t.column("changeType", .text).notNull()
+                t.column("timestamp", .datetime).notNull()
+                t.column("isSynced", .boolean).notNull().defaults(to: false)
+            }
+
+            try db.create(index: "syncChangeLog_isSynced", on: "syncChangeLog", columns: ["isSynced"])
+        }
+
         return migrator
+    }
+
+    // MARK: - Sync Change Log
+
+    /// Log a sync change (only when user is logged in)
+    func logSyncChange(recordType: String, recordId: String, changeType: String) {
+        guard AuthState.shared.isLoggedIn else { return }
+        try? write { db in
+            try db.execute(
+                sql: """
+                    INSERT INTO syncChangeLog (recordType, recordId, changeType, timestamp, isSynced)
+                    VALUES (?, ?, ?, ?, 0)
+                    """,
+                arguments: [recordType, recordId, changeType, Date()]
+            )
+        }
+    }
+
+    /// Get unsynced changes
+    func getUnsyncedChanges() throws -> [(id: Int64, recordType: String, recordId: String, changeType: String)] {
+        try read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT id, recordType, recordId, changeType
+                FROM syncChangeLog
+                WHERE isSynced = 0
+                ORDER BY id ASC
+                """)
+            return rows.map {
+                (id: $0["id"], recordType: $0["recordType"], recordId: $0["recordId"], changeType: $0["changeType"])
+            }
+        }
+    }
+
+    /// Mark changes as synced
+    func markChangesSynced(ids: [Int64]) throws {
+        guard !ids.isEmpty else { return }
+        try write { db in
+            let placeholders = ids.map { _ in "?" }.joined(separator: ",")
+            try db.execute(
+                sql: "UPDATE syncChangeLog SET isSynced = 1 WHERE id IN (\(placeholders))",
+                arguments: StatementArguments(ids.map { DatabaseValue(value: $0) })
+            )
+        }
     }
 
     // MARK: - Database Access

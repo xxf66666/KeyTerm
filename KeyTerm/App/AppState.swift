@@ -68,12 +68,22 @@ final class AppState {
     var appLanguage: String {
         didSet {
             UserDefaults.standard.set(appLanguage, forKey: "appLanguage")
+            Self.applyProcessLanguage(appLanguage)
         }
     }
 
     /// Resolved locale based on language preference
     var appLocale: Locale? {
         appLanguage == "system" ? nil : Locale(identifier: appLanguage)
+    }
+
+    /// Set process-level language so String(localized:) and Bundle also respect the choice
+    static func applyProcessLanguage(_ language: String) {
+        if language == "system" {
+            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+        } else {
+            UserDefaults.standard.set([language], forKey: "AppleLanguages")
+        }
     }
 
     /// Selected terminal theme ID (persisted to UserDefaults)
@@ -99,6 +109,12 @@ final class AppState {
     var terminalFont: NSFont {
         .monospacedSystemFont(ofSize: terminalFontSize, weight: .regular)
     }
+
+    /// Auth state convenience accessor
+    var authState: AuthState { AuthState.shared }
+
+    /// Sync engine convenience accessor
+    var syncEngine: SyncEngine { SyncEngine.shared }
 
     private init() {
         let storedLanguage = UserDefaults.standard.string(forKey: "appLanguage")

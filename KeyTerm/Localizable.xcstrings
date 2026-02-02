@@ -250,16 +250,13 @@
     "$ ssh root@server" : {
 
     },
-    "7 Days" : {
-
-    },
     "22" : {
 
     },
-    "30 Days" : {
+    "A" : {
 
     },
-    "A" : {
+    "Account" : {
 
     },
     "Active" : {
@@ -628,8 +625,28 @@
         }
       }
     },
+    "Clear Cloud Data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理云端数据"
+          }
+        }
+      }
+    },
     "Clear Filters" : {
 
+    },
+    "Clear Local Data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理本地数据"
+          }
+        }
+      }
     },
     "Comma separated: nginx, restart, server" : {
       "localizations" : {
@@ -671,12 +688,42 @@
         }
       }
     },
+    "Confirm Clear Cloud Data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认清理云端数据"
+          }
+        }
+      }
+    },
+    "Confirm Clear Local Data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认清理本地数据"
+          }
+        }
+      }
+    },
     "Confirm Delete" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "确认删除"
+          }
+        }
+      }
+    },
+    "Confirm Sign Out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认退出登录"
           }
         }
       }
@@ -879,6 +926,26 @@
         }
       }
     },
+    "Credential Sync" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "凭据同步"
+          }
+        }
+      }
+    },
+    "Data Management" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据管理"
+          }
+        }
+      }
+    },
     "Date & Time" : {
       "localizations" : {
         "zh-Hans" : {
@@ -905,6 +972,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除"
+          }
+        }
+      }
+    },
+    "Delete all local hosts, groups, tags, and snippets" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除本地所有主机、分组、标签和片段数据"
+          }
+        }
+      }
+    },
+    "Delete all synced data from iCloud, local data is not affected" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除 iCloud 上的所有同步数据，本地数据不受影响"
           }
         }
       }
@@ -1015,6 +1102,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下载文件夹"
+          }
+        }
+      }
+    },
+    "Download from Cloud" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从云端下载"
           }
         }
       }
@@ -1252,6 +1349,12 @@
         }
       }
     },
+    "Failed to clear cloud data: %@" : {
+
+    },
+    "Failed to clear local data: %@" : {
+
+    },
     "Failed to create snippet: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1301,6 +1404,9 @@
           }
         }
       }
+    },
+    "Failed to download cloud data: %@" : {
+
     },
     "Failed to duplicate snippet: %@" : {
       "localizations" : {
@@ -1531,6 +1637,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主机"
+          }
+        }
+      }
+    },
+    "iCloud container not ready. Please verify iCloud (CloudKit) is configured in Xcode Signing & Capabilities." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 容器尚未就绪，请在 Xcode Signing & Capabilities 中确认 iCloud (CloudKit) 已正确配置"
+          }
+        }
+      }
+    },
+    "iCloud Keychain Sync" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 钥匙串同步"
+          }
+        }
+      }
+    },
+    "iCloud storage is full" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 存储空间已满"
+          }
+        }
+      }
+    },
+    "iCloud Sync" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 同步"
           }
         }
       }
@@ -1789,6 +1935,16 @@
         }
       }
     },
+    "Last Sync" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次同步"
+          }
+        }
+      }
+    },
     "Last Used" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1930,6 +2086,26 @@
         }
       }
     },
+    "Network unavailable, will retry automatically" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络不可用，稍后将自动重试"
+          }
+        }
+      }
+    },
+    "Never" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从未"
+          }
+        }
+      }
+    },
     "New Folder" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2036,6 +2212,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有主机使用此标签"
+          }
+        }
+      }
+    },
+    "No Log Entries" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无日志记录"
           }
         }
       }
@@ -2250,6 +2436,16 @@
         }
       }
     },
+    "Pending Changes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待同步变更"
+          }
+        }
+      }
+    },
     "Permissions" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2266,6 +2462,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放"
+          }
+        }
+      }
+    },
+    "Please sign in to iCloud in System Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在系统设置中登录 iCloud 账号"
           }
         }
       }
@@ -2370,6 +2576,9 @@
           }
         }
       }
+    },
+    "Processing…" : {
+
     },
     "ProxyJump" : {
 
@@ -2690,6 +2899,37 @@
         }
       }
     },
+    "Sign in to sync hosts, keys, and snippets across Macs via iCloud." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后可通过 iCloud 在多台 Mac 间同步主机、密钥和片段。"
+          }
+        }
+      }
+    },
+    "Sign Out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出登录"
+          }
+        }
+      }
+    },
+    "Signed in with Apple ID" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple ID 登录"
+          }
+        }
+      }
+    },
     "Size" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2752,6 +2992,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标星主机以添加到收藏"
+          }
+        }
+      }
+    },
+    "Sync Disabled" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步已停用"
+          }
+        }
+      }
+    },
+    "Sync Error" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步出错"
+          }
+        }
+      }
+    },
+    "Sync Now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即同步"
+          }
+        }
+      }
+    },
+    "Sync Ready" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步已就绪"
+          }
+        }
+      }
+    },
+    "Sync SSH passwords and passphrases via iCloud Keychain (end-to-end encrypted)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 iCloud 钥匙串同步 SSH 密码和口令（端到端加密）"
+          }
+        }
+      }
+    },
+    "Sync Status" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步状态"
+          }
+        }
+      }
+    },
+    "Sync token expired, re-syncing…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步令牌已过期，正在重新同步…"
+          }
+        }
+      }
+    },
+    "Syncing…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在同步…"
           }
         }
       }
@@ -2861,6 +3181,26 @@
         }
       }
     },
+    "This will delete all local hosts, groups, tags, and snippets. This action cannot be undone. Cloud data is not affected." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将删除本地所有主机、分组、标签和片段，此操作不可撤销。云端数据不受影响。"
+          }
+        }
+      }
+    },
+    "This will delete all synced data from iCloud. This action cannot be undone. Local data is not affected." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将删除 iCloud 上的所有同步数据，此操作不可撤销。本地数据不受影响。"
+          }
+        }
+      }
+    },
     "Title" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2880,9 +3220,6 @@
           }
         }
       }
-    },
-    "Today" : {
-
     },
     "Tools" : {
       "localizations" : {
@@ -3075,8 +3412,15 @@
     "Welcome to Ubuntu 24.04" : {
 
     },
-    "无日志记录" : {
-
+    "Your data will remain on this device but will no longer sync." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出后数据将保留在本地，但不再同步。"
+          }
+        }
+      }
     },
     "简体中文" : {
 

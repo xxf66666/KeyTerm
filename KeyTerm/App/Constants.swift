@@ -59,4 +59,23 @@ enum Constants {
         static let defaultTimeout: TimeInterval = 30
         static let promptSuffix = "sftp>"
     }
+
+    /// CloudKit
+    enum CloudKit {
+        static let containerIdentifier = "iCloud.com.xxf.KeyTerm"
+        static let zoneName = "KeyTermZone"
+        static let subscriptionID = "KeyTermChanges"
+    }
+
+    /// Auth
+    enum Auth {
+        static let userIdKey = "auth_user_id"
+        static let userEmailKey = "auth_user_email"
+        static let userDisplayNameKey = "auth_user_display_name"
+        static let providerKey = "auth_provider"
+        static let isSyncEnabledKey = "sync_enabled"
+        static let isKeychainSyncEnabledKey = "keychain_sync_enabled"
+        static let lastSyncDateKey = "last_sync_date"
+        static let serverChangeTokenKey = "server_change_token"
+    }
 }

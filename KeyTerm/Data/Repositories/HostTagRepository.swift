@@ -19,6 +19,12 @@ struct HostTagRecord: Codable, FetchableRecord, PersistableRecord {
     var order: Int
     var createdAt: Date
 
+    // Sync metadata
+    var ckRecordSystemFields: Data?
+    var syncStatus: String?
+    var localModifiedAt: Date?
+    var isDeleted: Bool?
+
     init(from tag: HostTag) {
         self.id = tag.id.uuidString
         self.name = tag.name
@@ -51,10 +57,11 @@ final class HostTagRepository: Sendable {
 
     // MARK: - CRUD Operations
 
-    /// Get all tags ordered by order field
+    /// Get all tags ordered by order field (excluding soft-deleted)
     func getAll() throws -> [HostTag] {
         try database.read { db in
             try HostTagRecord
+                .filter(Column("isDeleted") == false || Column("isDeleted") == nil)
                 .order(Column("order").asc, Column("name").collating(.localizedCaseInsensitiveCompare))
                 .fetchAll(db)
                 .map { $0.toTag() }
@@ -83,17 +90,40 @@ final class HostTagRepository: Sendable {
 
     /// Save (insert or update) a tag
     func save(_ tag: HostTag) throws {
-        try database.write { db in
-            try HostTagRecord(from: tag).save(db)
+        let isNew = try database.read { db in
+            try HostTagRecord.filter(Column("id") == tag.id.uuidString).fetchOne(db) == nil
         }
+
+        try database.write { db in
+            var record = HostTagRecord(from: tag)
+            record.localModifiedAt = Date()
+            record.syncStatus = "pending"
+            try record.save(db)
+        }
+
+        database.logSyncChange(
+            recordType: "KTHostTag",
+            recordId: tag.id.uuidString,
+            changeType: isNew ? "insert" : "update"
+        )
     }
 
     /// Delete a tag
     func delete(_ tag: HostTag) throws {
-        try database.write { db in
-            _ = try HostTagRecord
-                .filter(Column("id") == tag.id.uuidString)
-                .deleteAll(db)
+        if AuthState.shared.isLoggedIn {
+            try database.write { db in
+                try db.execute(
+                    sql: "UPDATE hostTag SET isDeleted = 1, syncStatus = 'pending', localModifiedAt = ? WHERE id = ?",
+                    arguments: [Date(), tag.id.uuidString]
+                )
+            }
+            database.logSyncChange(recordType: "KTHostTag", recordId: tag.id.uuidString, changeType: "delete")
+        } else {
+            try database.write { db in
+                _ = try HostTagRecord
+                    .filter(Column("id") == tag.id.uuidString)
+                    .deleteAll(db)
+            }
         }
     }
 

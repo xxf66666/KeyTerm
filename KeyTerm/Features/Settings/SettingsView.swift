@@ -24,7 +24,12 @@ struct SettingsView: View {
                 .tabItem {
                     Label("Import", systemImage: "square.and.arrow.down")
                 }
+
+            AccountSettingsView()
+                .tabItem {
+                    Label("Account", systemImage: "person.crop.circle")
+                }
         }
-        .frame(width: 600, height: 480)
+        .frame(width: 600, height: 520)
     }
 }

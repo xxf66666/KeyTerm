@@ -32,6 +32,12 @@ struct HostRecord: Codable, FetchableRecord, PersistableRecord {
     var lastConnectedAt: Date?
     var lastStatus: String?
 
+    // Sync metadata
+    var ckRecordSystemFields: Data?
+    var syncStatus: String?
+    var localModifiedAt: Date?
+    var isDeleted: Bool?
+
     // Convert from Host model
     init(from host: Host) {
         self.id = host.id.uuidString
@@ -99,10 +105,11 @@ final class HostRepository: Sendable {
 
     // MARK: - CRUD Operations
 
-    /// Get all hosts
+    /// Get all hosts (excluding soft-deleted)
     func getAll() throws -> [Host] {
         try database.read { db in
             try HostRecord
+                .filter(Column("isDeleted") == false || Column("isDeleted") == nil)
                 .order(Column("alias").collating(.localizedCaseInsensitiveCompare))
                 .fetchAll(db)
                 .map { $0.toHost() }
@@ -124,26 +131,60 @@ final class HostRepository: Sendable {
         var updatedHost = host
         updatedHost.updatedAt = Date()
 
-        try database.write { db in
-            try HostRecord(from: updatedHost).save(db)
+        let isNew = try database.read { db in
+            try HostRecord.filter(Column("id") == host.id.uuidString).fetchOne(db) == nil
         }
+
+        try database.write { db in
+            var record = HostRecord(from: updatedHost)
+            record.localModifiedAt = Date()
+            record.syncStatus = "pending"
+            try record.save(db)
+        }
+
+        database.logSyncChange(
+            recordType: "KTHost",
+            recordId: host.id.uuidString,
+            changeType: isNew ? "insert" : "update"
+        )
     }
 
     /// Delete a host
     func delete(_ host: Host) throws {
-        try database.write { db in
-            _ = try HostRecord
-                .filter(Column("id") == host.id.uuidString)
-                .deleteAll(db)
+        if AuthState.shared.isLoggedIn {
+            // Soft delete when logged in
+            try database.write { db in
+                try db.execute(
+                    sql: "UPDATE host SET isDeleted = 1, syncStatus = 'pending', localModifiedAt = ? WHERE id = ?",
+                    arguments: [Date(), host.id.uuidString]
+                )
+            }
+            database.logSyncChange(recordType: "KTHost", recordId: host.id.uuidString, changeType: "delete")
+        } else {
+            try database.write { db in
+                _ = try HostRecord
+                    .filter(Column("id") == host.id.uuidString)
+                    .deleteAll(db)
+            }
         }
     }
 
     /// Delete host by ID
     func delete(id: UUID) throws {
-        try database.write { db in
-            _ = try HostRecord
-                .filter(Column("id") == id.uuidString)
-                .deleteAll(db)
+        if AuthState.shared.isLoggedIn {
+            try database.write { db in
+                try db.execute(
+                    sql: "UPDATE host SET isDeleted = 1, syncStatus = 'pending', localModifiedAt = ? WHERE id = ?",
+                    arguments: [Date(), id.uuidString]
+                )
+            }
+            database.logSyncChange(recordType: "KTHost", recordId: id.uuidString, changeType: "delete")
+        } else {
+            try database.write { db in
+                _ = try HostRecord
+                    .filter(Column("id") == id.uuidString)
+                    .deleteAll(db)
+            }
         }
     }
 

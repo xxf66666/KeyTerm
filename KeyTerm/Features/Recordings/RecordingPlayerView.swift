@@ -85,7 +85,7 @@ struct RecordingLogView: View {
             Image(systemName: "doc.text")
                 .font(.system(size: 24))
                 .foregroundStyle(.tertiary)
-            Text("无日志记录")
+            Text("No Log Entries")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
         }

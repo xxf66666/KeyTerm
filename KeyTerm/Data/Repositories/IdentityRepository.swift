@@ -22,6 +22,12 @@ struct IdentityRecord: Codable, FetchableRecord, PersistableRecord {
     var createdAt: Date
     var updatedAt: Date
 
+    // Sync metadata
+    var ckRecordSystemFields: Data?
+    var syncStatus: String?
+    var localModifiedAt: Date?
+    var isDeleted: Bool?
+
     /// Initialize from Identity domain model
     init(from identity: Identity) {
         self.id = identity.id.uuidString
@@ -61,10 +67,11 @@ final class IdentityRepository: Sendable {
 
     // MARK: - CRUD Operations
 
-    /// Get all identities
+    /// Get all identities (excluding soft-deleted)
     func getAll() throws -> [Identity] {
         try database.read { db in
             let records = try IdentityRecord
+                .filter(Column("isDeleted") == false || Column("isDeleted") == nil)
                 .order(Column("createdAt").desc)
                 .fetchAll(db)
             return records.map { $0.toIdentity() }

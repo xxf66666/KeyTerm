@@ -24,6 +24,12 @@ struct SnippetRecord: Codable, FetchableRecord, PersistableRecord {
     var updatedAt: Date
     var lastUsedAt: Date?
 
+    // Sync metadata
+    var ckRecordSystemFields: Data?
+    var syncStatus: String?
+    var localModifiedAt: Date?
+    var isDeleted: Bool?
+
     // Convert from Snippet model
     init(from snippet: Snippet) {
         self.id = snippet.id.uuidString
@@ -75,10 +81,11 @@ final class SnippetRepository: Sendable {
 
     // MARK: - CRUD Operations
 
-    /// Get all snippets
+    /// Get all snippets (excluding soft-deleted)
     func getAll() throws -> [Snippet] {
         try database.read { db in
             try SnippetRecord
+                .filter(Column("isDeleted") == false || Column("isDeleted") == nil)
                 .order(Column("order"), Column("title").collating(.localizedCaseInsensitiveCompare))
                 .fetchAll(db)
                 .map { $0.toSnippet() }
@@ -100,26 +107,59 @@ final class SnippetRepository: Sendable {
         var updatedSnippet = snippet
         updatedSnippet.updatedAt = Date()
 
-        try database.write { db in
-            try SnippetRecord(from: updatedSnippet).save(db)
+        let isNew = try database.read { db in
+            try SnippetRecord.filter(Column("id") == snippet.id.uuidString).fetchOne(db) == nil
         }
+
+        try database.write { db in
+            var record = SnippetRecord(from: updatedSnippet)
+            record.localModifiedAt = Date()
+            record.syncStatus = "pending"
+            try record.save(db)
+        }
+
+        database.logSyncChange(
+            recordType: "KTSnippet",
+            recordId: snippet.id.uuidString,
+            changeType: isNew ? "insert" : "update"
+        )
     }
 
     /// Delete a snippet
     func delete(_ snippet: Snippet) throws {
-        try database.write { db in
-            _ = try SnippetRecord
-                .filter(Column("id") == snippet.id.uuidString)
-                .deleteAll(db)
+        if AuthState.shared.isLoggedIn {
+            try database.write { db in
+                try db.execute(
+                    sql: "UPDATE snippet SET isDeleted = 1, syncStatus = 'pending', localModifiedAt = ? WHERE id = ?",
+                    arguments: [Date(), snippet.id.uuidString]
+                )
+            }
+            database.logSyncChange(recordType: "KTSnippet", recordId: snippet.id.uuidString, changeType: "delete")
+        } else {
+            try database.write { db in
+                _ = try SnippetRecord
+                    .filter(Column("id") == snippet.id.uuidString)
+                    .deleteAll(db)
+            }
         }
     }
 
     /// Delete snippet by ID
     func delete(id: UUID) throws {
-        try database.write { db in
-            _ = try SnippetRecord
-                .filter(Column("id") == id.uuidString)
-                .deleteAll(db)
+        if AuthState.shared.isLoggedIn {
+            try database.write { db in
+                try db.execute(
+                    sql: "UPDATE snippet SET isDeleted = 1, syncStatus = 'pending', localModifiedAt = ? WHERE id = ?",
+                    arguments: [Date(), id.uuidString]
+                )
+            }
+            database.logSyncChange(recordType: "KTSnippet", recordId: id.uuidString, changeType: "delete")
+        } else {
+            try database.write { db in
+                _ = try SnippetRecord
+                    .filter(Column("id") == id.uuidString)
+                    .deleteAll(db)
+            }
         }
     }
 

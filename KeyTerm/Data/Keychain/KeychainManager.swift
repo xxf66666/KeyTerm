@@ -14,6 +14,11 @@ final class KeychainManager: Sendable {
 
     private let service = "com.xxf.KeyTerm"
 
+    /// Whether iCloud Keychain sync is enabled
+    var isSyncEnabled: Bool {
+        UserDefaults.standard.bool(forKey: Constants.Auth.isKeychainSyncEnabledKey)
+    }
+
     private init() {}
 
     // MARK: - Password Operations
@@ -22,19 +27,36 @@ final class KeychainManager: Sendable {
     func savePassword(_ password: String, for host: Host) throws {
         let account = accountKey(for: host)
         let data = Data(password.utf8)
+        let sync = isSyncEnabled
 
         // First try to update existing item
-        let updateQuery: [String: Any] = [
+        var updateQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
+        if sync {
+            updateQuery[kSecAttrSynchronizable as String] = kCFBooleanTrue
+        }
 
         let attributes: [String: Any] = [
             kSecValueData as String: data
         ]
 
         var status = SecItemUpdate(updateQuery as CFDictionary, attributes as CFDictionary)
+
+        if status == errSecItemNotFound {
+            // Also try without synchronizable flag (item might exist in non-sync form)
+            var fallbackQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account
+            ]
+            if !sync {
+                fallbackQuery[kSecAttrSynchronizable as String] = kCFBooleanTrue
+            }
+            status = SecItemUpdate(fallbackQuery as CFDictionary, attributes as CFDictionary)
+        }
 
         if status == errSecItemNotFound {
             // Item doesn't exist, add new
@@ -52,12 +74,13 @@ final class KeychainManager: Sendable {
     func getPassword(for host: Host) -> String? {
         let account = accountKey(for: host)
 
-        let query: [String: Any] = [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
         ]
 
         var result: AnyObject?
@@ -79,7 +102,8 @@ final class KeychainManager: Sendable {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account
+            kSecAttrAccount as String: account,
+            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
         ]
 
         let status = SecItemDelete(query as CFDictionary)
@@ -93,7 +117,8 @@ final class KeychainManager: Sendable {
     func deleteAll() throws {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service
+            kSecAttrService as String: service,
+            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
         ]
 
         let status = SecItemDelete(query as CFDictionary)
@@ -109,12 +134,16 @@ final class KeychainManager: Sendable {
     func savePassphrase(_ passphrase: String, forKeyPath keyPath: String) throws {
         let account = "passphrase:\(keyPath)"
         let data = Data(passphrase.utf8)
+        let sync = isSyncEnabled
 
-        let updateQuery: [String: Any] = [
+        var updateQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
+        if sync {
+            updateQuery[kSecAttrSynchronizable as String] = kCFBooleanTrue
+        }
 
         let attributes: [String: Any] = [
             kSecValueData as String: data
@@ -142,7 +171,8 @@ final class KeychainManager: Sendable {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
         ]
 
         var result: AnyObject?
@@ -165,7 +195,8 @@ final class KeychainManager: Sendable {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecReturnAttributes as String: true,
-            kSecMatchLimit as String: kSecMatchLimitAll
+            kSecMatchLimit as String: kSecMatchLimitAll,
+            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
         ]
 
         var result: AnyObject?
@@ -182,6 +213,90 @@ final class KeychainManager: Sendable {
             }
             let createdAt = dict[kSecAttrCreationDate as String] as? Date
             return KeychainItem(account: account, createdAt: createdAt)
+        }
+    }
+
+    // MARK: - Sync Migration
+
+    /// Migrate local keychain items to synchronizable (call on login)
+    func migrateToSynchronizable() {
+        let items = fetchAllItemsWithData()
+        for (account, data) in items {
+            // Delete local-only item
+            let deleteQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecAttrSynchronizable as String: kCFBooleanFalse as Any
+            ]
+            SecItemDelete(deleteQuery as CFDictionary)
+
+            // Re-add as synchronizable
+            let addQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecValueData as String: data,
+                kSecAttrSynchronizable as String: kCFBooleanTrue as Any
+            ]
+            SecItemAdd(addQuery as CFDictionary, nil)
+        }
+
+        UserDefaults.standard.set(true, forKey: Constants.Auth.isKeychainSyncEnabledKey)
+    }
+
+    /// Migrate synchronizable keychain items back to local (call on logout)
+    func migrateToLocal() {
+        let items = fetchAllItemsWithData()
+        for (account, data) in items {
+            // Delete synchronizable item
+            let deleteQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecAttrSynchronizable as String: kCFBooleanTrue as Any
+            ]
+            SecItemDelete(deleteQuery as CFDictionary)
+
+            // Re-add as local-only
+            let addQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecValueData as String: data,
+                kSecAttrSynchronizable as String: kCFBooleanFalse as Any
+            ]
+            SecItemAdd(addQuery as CFDictionary, nil)
+        }
+
+        UserDefaults.standard.set(false, forKey: Constants.Auth.isKeychainSyncEnabledKey)
+    }
+
+    /// Fetch all items with their data for migration
+    private func fetchAllItemsWithData() -> [(String, Data)] {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecReturnAttributes as String: true,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll,
+            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
+        ]
+
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+
+        guard status == errSecSuccess,
+              let items = result as? [[String: Any]] else {
+            return []
+        }
+
+        return items.compactMap { dict in
+            guard let account = dict[kSecAttrAccount as String] as? String,
+                  let data = dict[kSecValueData as String] as? Data else {
+                return nil
+            }
+            return (account, data)
         }
     }
 
